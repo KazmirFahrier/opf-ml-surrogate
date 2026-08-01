@@ -1,0 +1,6 @@
+{"grid": "case14", "bus": 14, "scale_ratio": 96.7, "prior_base": 28.39, "mean": 28.74, "std": 2.89, "ensemble": 27.12, "n": 3}
+{"grid": "case30", "bus": 30, "scale_ratio": 45.1, "prior_base": 68.04, "mean": 70.7, "std": 2.49, "ensemble": 70.56, "n": 3}
+{"grid": "case39", "bus": 39, "scale_ratio": 34.7, "prior_base": 18.01, "mean": 20.57, "std": 0.36, "ensemble": 18.9, "n": 3}
+{"grid": "case118", "bus": 118, "scale_ratio": 11.5, "prior_base": 19.19, "mean": 18.68, "std": 0.27, "ensemble": 18.25, "n": 3}
+{"grid": "case_illinois200", "bus": 200, "scale_ratio": 6.8, "prior_base": 21.93, "mean": 23.71, "std": 1.18, "ensemble": 22.33, "n": 3}
+{"grid": "case300", "bus": 300, "scale_ratio": 4.5, "prior_base": 31.8, "mean": 33.98, "std": 0.49, "ensemble": 33.73, "n": 3}

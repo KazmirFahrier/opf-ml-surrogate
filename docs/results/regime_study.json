@@ -1,0 +1,91 @@
+{
+  "single_grid": [
+    {
+      "grid": "case14",
+      "bus": 14,
+      "scale_ratio": 96.7,
+      "regime_dist": 0.0238,
+      "prior_base": 28.39,
+      "transfer_ens": 27.12,
+      "transfer_mean": 28.74
+    },
+    {
+      "grid": "case30",
+      "bus": 30,
+      "scale_ratio": 45.1,
+      "regime_dist": 0.0706,
+      "prior_base": 68.04,
+      "transfer_ens": 70.56,
+      "transfer_mean": 70.7
+    },
+    {
+      "grid": "case39",
+      "bus": 39,
+      "scale_ratio": 34.7,
+      "regime_dist": 0.009,
+      "prior_base": 18.01,
+      "transfer_ens": 18.9,
+      "transfer_mean": 20.57
+    },
+    {
+      "grid": "case118",
+      "bus": 118,
+      "scale_ratio": 11.5,
+      "regime_dist": 0.0064,
+      "prior_base": 19.19,
+      "transfer_ens": 18.25,
+      "transfer_mean": 18.68
+    },
+    {
+      "grid": "case_illinois200",
+      "bus": 200,
+      "scale_ratio": 6.8,
+      "regime_dist": 0.0171,
+      "prior_base": 21.93,
+      "transfer_ens": 22.33,
+      "transfer_mean": 23.71
+    },
+    {
+      "grid": "case300",
+      "bus": 300,
+      "scale_ratio": 4.5,
+      "regime_dist": 0.0383,
+      "prior_base": 31.8,
+      "transfer_ens": 33.73,
+      "transfer_mean": 33.98
+    }
+  ],
+  "corr": {
+    "regime_pearson": 0.9789137231326349,
+    "regime_spearman": 1.0,
+    "priorbase_pearson": 0.9983401303265372,
+    "scale_pearson": 0.18221582421877083,
+    "scale_spearman": 0.14285714285714288
+  },
+  "selection": {
+    "regime2": {
+      "key": "regime2",
+      "train": [
+        "case39",
+        "case118"
+      ],
+      "baseline": 18.73,
+      "mean": 19.31,
+      "std": 0.74,
+      "ensemble": 18.77,
+      "n": 3
+    },
+    "scale2": {
+      "key": "scale2",
+      "train": [
+        "case_illinois200",
+        "case300"
+      ],
+      "baseline": 27.43,
+      "mean": 26.74,
+      "std": 1.12,
+      "ensemble": 26.4,
+      "n": 3
+    }
+  }
+}

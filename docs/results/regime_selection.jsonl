@@ -1,0 +1,2 @@
+{"key": "regime2", "train": ["case39", "case118"], "baseline": 18.73, "mean": 19.31, "std": 0.74, "ensemble": 18.77, "n": 3}
+{"key": "scale2", "train": ["case_illinois200", "case300"], "baseline": 27.43, "mean": 26.74, "std": 1.12, "ensemble": 26.4, "n": 3}

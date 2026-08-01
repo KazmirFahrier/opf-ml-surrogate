@@ -59,7 +59,11 @@ baseline---while the baseline stays flat, so the barrier is training-data scale,
 not architecture. The approach validates out to the 1354-bus PEGASE grid (a
 $6.8\times$ jump, the largest tested), where---trained only on grids $\le$200
 buses---it still edges past the baseline; across three targets spanning
-118--1354 buses the method meets or beats it.
+118--1354 buses the method meets or beats it. A controlled study then isolates
+what makes a training grid useful for such transfer---its operating-regime
+similarity to the target (Spearman $\rho = 1.0$) rather than its scale
+($\rho = 0.14$)---yielding a training-free rule that selects regime-matched grids
+and beats size-matched ones by $29\%$.
 Physics- and security-grounded evaluation, plus a lightweight
 restoration layer, are the practical keys to deploying OPF surrogates.
 \end{abstract}
@@ -595,6 +599,48 @@ GNN's ensemble beats the role-mean baseline on all three targets---case118
 buses. Margins shrink at extreme scale but stay below zero.}\label{fig:pegase}
 \end{figure}
 
+\subsection{Which training grids? Regime, not scale}
+The PEGASE result left a sharp puzzle: adding the 300-bus grid---the closest to
+the 1354-bus target by size---made transfer \emph{worse}, while small grids
+sufficed. If not scale, what makes a training grid useful? We answer with a
+controlled study: train the scale-robust GNN on each grid \emph{individually} and
+test on case1354. The per-grid transfer error spans a $4\times$ range
+($18.3$ to $70.6$\,mV-pu), and that spread is explained almost perfectly by one
+quantity---the training grid's \emph{operating-regime distance} to the target,
+$|\Delta\mu| + |\Delta\sigma|$ between their optimal bus-voltage distributions
+(Fig.~\ref{fig:regime}a; Spearman $\rho = 1.00$, Pearson $0.98$). Scale proximity
+explains essentially none of it (Fig.~\ref{fig:regime}b; $\rho = 0.14$): the
+size-closest grid case300 is among the worst, while case118 and case39---$11\times$
+and $35\times$ smaller than the target---are the best.
+
+\emph{Mechanism.} Under the wide feasible band, case300's optimal voltages spread
+across it ($\mu = 1.050$, $\sigma = 0.034$\,pu) whereas the PEGASE grid's cluster
+high ($1.076$, $0.021$); case118's distribution nearly coincides with the
+target's ($1.070$, $0.021$). Because the surrogate predicts a residual over a
+per-role mean-voltage prior, a regime-misaligned grid hands the model a
+mis-calibrated prior and poisons transfer---regardless of bus count.
+
+\emph{A training-free selection rule.} Score each candidate grid by the MAE its
+role-mean prior incurs on a handful of the target's OPF snapshots (no GNN
+training) and pick the lowest; it tracks the trained transfer error to within
+noise (\texttt{opfml/gnn2.prior\_selection\_score}). Acting on it, selecting the
+two regime-closest grids \{case39, case118\} beats selecting the two
+scale-closest \{ACTIVSg-200, case300\} on case1354 by $29\%$ ($18.8$ vs
+$26.4$\,mV-pu, Fig.~\ref{fig:regime}c)---same model, same budget, only the choice
+of grids differs. For out-of-scale OPF transfer, curate training grids by
+operating regime, not size.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig18_regime.png}
+\caption{What makes a training grid useful for out-of-scale transfer (test:
+case1354). (a) Per-grid transfer error vs operating-regime distance to the
+target---an almost perfect predictor ($\rho = 1.00$). (b) The same error vs scale
+ratio (target/training buses)---uncorrelated ($\rho = 0.14$); the size-closest
+grid case300 is among the worst. (c) The selection rule: picking the two
+regime-closest grids beats picking the two scale-closest by $29\%$, same model and
+budget.}\label{fig:regime}
+\end{figure*}
+
 \subsection{Discussion}
 Four findings generalize. The accuracy leaderboard (XGBoost $>$ MLP $\approx$ RF
 $>$ linear) is stable across grid size, but the best deployable model depends on
@@ -638,8 +684,10 @@ further $8\times$ jump to a stressed 300-bus system a training-scale ladder
 crosses the baseline once the training ceiling reaches 200 buses---showing the
 residual gap is a data-scale gradient, not an architectural wall---and the
 approach beats the baseline out to the 1354-bus PEGASE grid, the largest target
-tested. Future work: learning SC-DCOPF proxies, contingency-constrained AC-OPF
-with reactive controls, and sharpening the slim single-model out-of-scale
+tested---and what governs such transfer is the operating-regime similarity of the
+training grids to the target, not their scale, giving a training-free rule for
+curating them. Future work: learning SC-DCOPF proxies, contingency-constrained
+AC-OPF with reactive controls, and sharpening the slim single-model out-of-scale
 margins.
 
 \begin{thebibliography}{9}

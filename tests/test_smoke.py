@@ -130,7 +130,25 @@ def test_case300_loads():
     assert float(n200.gen["max_q_mvar"].max()) >= 1e4 - 1  # reactive limits widened
 
 
+def test_regime_selection_helpers():
+    """opfml/gnn2: regime distance + training-free grid-selection score."""
+    import numpy as np
+    from opfml.gnn import GridGraph
+    from opfml.gnn2 import regime_distance, prior_selection_score
+    ga, gb = GridGraph("case14"), GridGraph("case30")
+    # synthetic per-bus voltage targets in two regimes: gb sits lower than ga
+    Ya = [np.full(len(ga.buses), 1.05, np.float32) for _ in range(5)]
+    Yb = [np.full(len(gb.buses), 0.98, np.float32) for _ in range(5)]
+    d_far = regime_distance(ga, Ya, gb, Yb)      # different means -> large
+    d_near = regime_distance(ga, Ya, ga, Ya)     # identical -> ~0
+    assert d_far > d_near and d_near < 1e-6
+    # a prior from a regime-matched grid scores lower (better) on the target
+    score_matched = prior_selection_score(ga, Ya, ga, Ya)
+    score_mismatched = prior_selection_score(gb, Yb, ga, Ya)
+    assert score_matched < score_mismatched
+
+
 if __name__ == "__main__":
     test_grid_loads(); test_sampling_shapes(); test_end_to_end()
-    test_scale_gnn_forward(); test_case300_loads()
+    test_scale_gnn_forward(); test_case300_loads(); test_regime_selection_helpers()
     print("all smoke tests passed")

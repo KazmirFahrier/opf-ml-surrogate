@@ -183,3 +183,35 @@ def build_edge_model(in_feat=8, hidden=64, layers=4, n_ops=2,
             return self.head(h).squeeze(-1)
 
     return EdgeGNN()
+
+
+# --------------------------------------------------------------------------- #
+# Training-grid selection for out-of-scale transfer (regime, not scale)
+# --------------------------------------------------------------------------- #
+def regime_distance(graph_a, targets_a, graph_b, targets_b):
+    """Operating-regime distance between two grids: |Δmean| + |Δstd| of their
+    optimal bus-voltage distributions (per unit). Small = similar regime.
+
+    Empirically (see paper Sec. VI-I) this distance predicts out-of-scale
+    transfer usefulness almost perfectly (Spearman rho = 1.0 on case1354),
+    whereas bus-count/scale proximity does not (rho = 0.14).
+    """
+    import numpy as np
+    Va = np.concatenate([np.asarray(y).ravel() for y in targets_a])
+    Vb = np.concatenate([np.asarray(y).ravel() for y in targets_b])
+    return float(abs(Va.mean() - Vb.mean()) + abs(Va.std() - Vb.std()))
+
+
+def prior_selection_score(train_graph, train_targets, target_graph, target_targets):
+    """Cheap, *training-free* score for how useful ``train_graph`` will be for
+    zero-shot transfer to ``target_graph``: the MAE of the training grid's
+    per-role mean-voltage prior evaluated on the target's optimal voltages.
+
+    Lower is better. Rank candidate training grids by this score and pick the
+    lowest -- it tracks the trained transfer error to within noise (paper
+    Fig. 18), needs no GNN training, and beats picking by scale by ~30%.
+    """
+    import numpy as np
+    rm = role_means([(train_graph, train_targets)])
+    p = role_prior(target_graph, rm)
+    return float(np.mean([np.abs(p - np.asarray(y)).mean() for y in target_targets]))
