@@ -1,0 +1,28 @@
+{
+  "per_target": {
+    "case118": {
+      "regime_spearman": 0.8285714285714287,
+      "n": 6
+    },
+    "case_illinois200": {
+      "regime_spearman": 0.9642857142857145,
+      "n": 7
+    },
+    "case300": {
+      "regime_spearman": 0.11904761904761905,
+      "n": 8
+    },
+    "case1354pegase": {
+      "regime_spearman": 1.0,
+      "n": 9
+    }
+  },
+  "within_target_regime_pearson": 0.9124714579033699,
+  "within_target_scale_pearson": 0.37567197620356074,
+  "within_target_regime_ci": [
+    0.7908223555775681,
+    0.9793583525159489
+  ],
+  "n_pairs": 30,
+  "n_targets": 4
+}

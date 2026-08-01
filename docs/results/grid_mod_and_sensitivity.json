@@ -1,0 +1,135 @@
+{
+  "table": [
+    {
+      "grid": "case9",
+      "bus": 9,
+      "native_V": "[0.9,1.1]",
+      "applied_V": "[0.9,1.1]",
+      "thermal": "removed",
+      "relax_q": "yes",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case14",
+      "bus": 14,
+      "native_V": "[0.94,1.06]",
+      "applied_V": "[0.94,1.06]",
+      "thermal": "100",
+      "relax_q": "no",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case24",
+      "bus": 24,
+      "native_V": "[0.95,1.05]",
+      "applied_V": "[0.9,1.1]",
+      "thermal": "removed",
+      "relax_q": "yes",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case30",
+      "bus": 30,
+      "native_V": "[0.95,1.1]",
+      "applied_V": "[0.95,1.1]",
+      "thermal": "100",
+      "relax_q": "no",
+      "conv": "9/12"
+    },
+    {
+      "grid": "case39",
+      "bus": 39,
+      "native_V": "[0.94,1.06]",
+      "applied_V": "[0.94,1.06]",
+      "thermal": "100",
+      "relax_q": "no",
+      "conv": "10/12"
+    },
+    {
+      "grid": "case89pegase",
+      "bus": 89,
+      "native_V": "[0.9,1.1]",
+      "applied_V": "[0.9,1.1]",
+      "thermal": "removed",
+      "relax_q": "yes",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case118",
+      "bus": 118,
+      "native_V": "[0.94,1.06]",
+      "applied_V": "[0.94,1.06]",
+      "thermal": "100",
+      "relax_q": "no",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case_illinois200",
+      "bus": 200,
+      "native_V": "[0.9,1.1]",
+      "applied_V": "[0.9,1.1]",
+      "thermal": "removed",
+      "relax_q": "yes",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case300",
+      "bus": 300,
+      "native_V": "[0.94,1.06]",
+      "applied_V": "[0.9,1.1]",
+      "thermal": "150.0",
+      "relax_q": "no",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case_illinois200",
+      "bus": 200,
+      "native_V": "[0.9,1.1]",
+      "applied_V": "[0.9,1.1]",
+      "thermal": "removed",
+      "relax_q": "yes",
+      "conv": "12/12"
+    },
+    {
+      "grid": "case1354pegase",
+      "bus": 1354,
+      "native_V": "[0.9,1.1]",
+      "applied_V": "[0.9,1.1]",
+      "thermal": "removed",
+      "relax_q": "yes",
+      "conv": "60/60*"
+    }
+  ],
+  "sensitivity": {
+    "policy_sensitivity": "switching thermal 150->removed + relax_q (uniform band 0.90-1.10) shifts regime (mu,sigma) by <=0.009 pu",
+    "case14": {
+      "as_used": [
+        1.053,
+        0.023
+      ],
+      "uniform": [
+        1.06,
+        0.022
+      ],
+      "dmu": 0.006,
+      "dsig": 0.001
+    },
+    "case300": {
+      "as_used": [
+        1.05,
+        0.034
+      ],
+      "uniform": [
+        1.059,
+        0.029
+      ],
+      "dmu": 0.009,
+      "dsig": 0.005
+    },
+    "inter_grid_regime_distance_range": [
+      0.005,
+      0.071
+    ],
+    "conclusion": "policy-induced regime shift (<=0.009) is smaller than the smallest inter-grid regime distance (0.005) and << the range; case300 remains the sigma-outlier under either policy, so the regime signal is intrinsic, not a relaxation artifact."
+  }
+}

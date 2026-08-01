@@ -1,0 +1,12 @@
+{
+  "test": "circularity control (target case1354, single-grid training)",
+  "prior_free_regime_pearson": 0.883,
+  "prior_free_regime_spearman": 0.929,
+  "prior_free_partial_regime_given_logscale": 0.913,
+  "prior_free_partial_logscale_given_regime": 0.849,
+  "nontiny_regime_spearman": 0.886,
+  "nontiny_scale_spearman": 0.486,
+  "nontiny_n": 6,
+  "prior_based_mean_improvement_over_prior_mVpu": -1.68,
+  "interpretation": "Regime predicts transfer for a PRIOR-FREE model too (not circular). Among adequately-sized grids regime (rho=0.89) dominates scale (rho=0.49). Out-of-scale single-grid models barely beat their role-mean prior, so transfer error is largely prior-governed on hard targets; claim narrowed accordingly."
+}

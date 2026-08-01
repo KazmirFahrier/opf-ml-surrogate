@@ -1,0 +1,6 @@
+{"grid": "case9", "target": "case118", "prior_base": 37.36, "mean": 47.51, "ensemble": 38.69}
+{"grid": "case14", "target": "case118", "prior_base": 22.7, "mean": 33.87, "ensemble": 32.57}
+{"grid": "case24", "target": "case118", "prior_base": 28.0, "mean": 35.76, "ensemble": 30.54}
+{"grid": "case30", "target": "case118", "prior_base": 56.34, "mean": 56.84, "ensemble": 55.96}
+{"grid": "case39", "target": "case118", "prior_base": 15.8, "mean": 23.06, "ensemble": 18.58}
+{"grid": "case89pegase", "target": "case118", "prior_base": 26.36, "mean": 28.81, "ensemble": 27.46}

@@ -1,0 +1,9 @@
+{"grid": "case9", "target": "case_illinois200", "prior_base": 34.9, "mean": 42.95, "ensemble": 38.32}
+{"grid": "case14", "target": "case_illinois200", "prior_base": 14.08, "mean": 17.11, "ensemble": 16.13}
+{"grid": "case9", "target": "case_illinois200", "prior_base": 34.9, "mean": 42.95, "ensemble": 38.32}
+{"grid": "case14", "target": "case_illinois200", "prior_base": 14.08, "mean": 17.11, "ensemble": 16.13}
+{"grid": "case24", "target": "case_illinois200", "prior_base": 25.12, "mean": 36.4, "ensemble": 34.69}
+{"grid": "case30", "target": "case_illinois200", "prior_base": 56.29, "mean": 60.05, "ensemble": 60.05}
+{"grid": "case39", "target": "case_illinois200", "prior_base": 16.56, "mean": 19.37, "ensemble": 18.21}
+{"grid": "case89pegase", "target": "case_illinois200", "prior_base": 18.77, "mean": 23.9, "ensemble": 22.89}
+{"grid": "case118", "target": "case_illinois200", "prior_base": 12.9, "mean": 11.66, "ensemble": 10.7}
