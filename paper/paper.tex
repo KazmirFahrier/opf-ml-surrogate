@@ -331,6 +331,25 @@ redispatch lifts N-1 thermal security 58\%$\to$90\%$\to$100\%. case30 is
 unsecurable by either.}\label{fig:corr}
 \end{figure}
 
+\subsection{AC voltage security: the complementary half}
+The DC/LODF machinery secures thermal flows but ignores voltage, which is
+nonlinear. Full AC N-1 security (a contingency is insecure on a thermal
+\emph{or} voltage violation) reveals two regimes. On case39 the base dispatch is
+45\% secure with failures mostly thermal (38\% thermal, 17\% voltage)---the
+SC-DCOPF above is what it needs. On case118 the base dispatch is 91\% secure and
+every failure is voltage-driven (0\% thermal, 9\% voltage). A corrective voltage
+scheme---for each voltage-violated contingency, freeze the active dispatch and
+re-optimise generator voltage setpoints and reactive power---closes case118's gap
+entirely (91\%$\to$100\%, Fig.~\ref{fig:volt}) and recovers case39's voltage
+share (45\%$\to$52\%). Thermal security (active power, SC-DCOPF) and voltage
+security (reactive control) are the two complementary halves of AC N-1.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.82\columnwidth]{fig12_voltage.png}
+\caption{Corrective voltage control closes the voltage half of AC N-1: case118
+(voltage-driven) reaches 100\%; case39's residual is thermal.}\label{fig:volt}
+\end{figure}
+
 \subsection{Learning the secure dispatch}
 The SC-DCOPF closes the loop with our thesis: a fast surrogate can learn the
 secure dispatch. On case39 we generate 1{,}300 SC-DCOPF labels (parallel QP

@@ -46,6 +46,8 @@ On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+
 
 **Corrective SC-DCOPF** (`src/opfml/corrective.py`) goes further — it allows post-contingency redispatch within ramp limits, and lifts case39 to **100%** N-1 thermal security (58% → 90% preventive → 100% corrective). case30 stays unsecurable even with *unlimited* corrective ramp, a definitive proof it needs network reinforcement.
 
+**AC voltage security** (`src/opfml/acsecurity.py`) handles the complementary nonlinear half. Measuring *full* AC N-1 (thermal **and** voltage) shows case118's insecurity is entirely voltage-driven; a corrective reactive re-dispatch (freeze active power, re-optimise voltage/Q per contingency) closes it **91% → 100%**. Thermal security (SC-DCOPF) and voltage security (corrective reactive control) are the two complementary halves of AC N-1.
+
 ### Learning the secure dispatch (the capstone)
 
 Can a fast surrogate *learn* the secure dispatch? Train one XGBoost on SC-DCOPF labels and one on base AC-OPF labels, then compare AC N-1 thermal security on the case39 test set:
@@ -94,6 +96,7 @@ The SC-trained surrogate **inherits 89% of the solver's security** (vs 51% basel
 | **N-1 contingency screening** (islanding-aware) | `src/opfml/contingency.py` |
 | **Security-constrained DC-OPF** (LODF/QP) | `src/opfml/scdcopf.py` |
 | **Corrective SC-DCOPF** (post-contingency redispatch) | `src/opfml/corrective.py` |
+| **AC voltage security** (corrective reactive control) | `src/opfml/acsecurity.py` |
 | Preventive SC-OPF (iterative derating) | `src/opfml/scopf.py` |
 | Metrics (gap/feas/N-1/speed) | `src/opfml/evaluate.py` |
 | Figures | `src/opfml/plots.py` |
