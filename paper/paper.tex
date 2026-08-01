@@ -316,12 +316,32 @@ OPF: 58\%$\rightarrow$90\% N-1 thermal security on the flexible 39-bus grid
 (+14\% cost); the tight 30-bus grid is unsecurable by redispatch.}\label{fig:scdcopf}
 \end{figure}
 
+\subsection{Learning the secure dispatch}
+The SC-DCOPF closes the loop with our thesis: a fast surrogate can learn the
+secure dispatch. On case39 we generate 1{,}300 SC-DCOPF labels (parallel QP
+solves over the existing loads) and train an XGBoost surrogate to predict the SC
+dispatch, alongside an identical one trained on the base AC-OPF dispatch. We then
+measure AC N-1 thermal security of four sources on the test set, holding voltage
+nominal to isolate the active-power effect (Fig.~\ref{fig:mlsc}). The base
+dispatch and its surrogate sit at 51\% and 53\%; the SC-DCOPF solver reaches
+90\%; and the surrogate trained on SC-DCOPF labels reaches \textbf{89\%}---it
+inherits essentially all the security while running in microseconds rather than
+solving a per-instance QP. The security engineered by SC-DCOPF is learnable.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.82\columnwidth]{fig10_mlsc.png}
+\caption{Learning the secure dispatch on case39. A surrogate trained on SC-DCOPF
+labels (89\%) inherits almost all of the SC-DCOPF solver's N-1 thermal security
+(90\%), far above the base-OPF surrogate (53\%), at inference speed.}\label{fig:mlsc}
+\end{figure}
+
 \subsection{Discussion}
 Four findings generalize. The accuracy leaderboard (XGBoost $>$ MLP $\approx$ RF
 $>$ linear) is stable across grid size, but the best deployable model depends on
 the latency budget. Feasibility is only weakly correlated with accuracy and is
 best handled by cheap restoration. N-1 security is governed by the objective, not
-the model. And larger datasets tighten the estimates.
+the model---and where a secure dispatch exists, a surrogate can learn it. Larger
+datasets tighten the estimates.
 
 \section{Limitations}
 Speed-ups are measured against PYPOWER (convenient, not the fastest), and

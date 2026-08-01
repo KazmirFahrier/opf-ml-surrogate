@@ -44,6 +44,21 @@ A proper **SC-DCOPF** (`src/opfml/scdcopf.py`) enforces post-contingency line fl
 
 On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+14% cost). On the thermally tight 30-bus grid the strict N-1 LP is *infeasible* — a rigorous proof that some standard grids are unsecurable by active-power redispatch and need reactive support or reinforcement. Reproduce with `python scripts/07_scdcopf_demo.py --grid case39`.
 
+### Learning the secure dispatch (the capstone)
+
+Can a fast surrogate *learn* the secure dispatch? Train one XGBoost on SC-DCOPF labels and one on base AC-OPF labels, then compare AC N-1 thermal security on the case39 test set:
+
+<p align="center"><img src="docs/results/fig10_mlsc.png" width="52%"></p>
+
+| Dispatch source | AC N-1 thermal security |
+|-----------------|------------------------:|
+| base AC-OPF | 51 % |
+| surrogate trained on base OPF | 53 % |
+| SC-DCOPF solver | 90 % |
+| **surrogate trained on SC-DCOPF** | **89 %** |
+
+The SC-trained surrogate **inherits 89% of the solver's security** (vs 51% baseline) while running in microseconds instead of solving a per-instance QP — the secure dispatch is learnable. Reproduce with `python scripts/08_learn_secure_dispatch.py --grid case39`.
+
 <p align="center">
   <img src="docs/results/fig2_accuracy.png" width="49%">
   <img src="docs/results/fig8_n1_security.png" width="49%">
@@ -113,7 +128,7 @@ The study used case14 (6000), case30 (3260), case39 (4000), case118 (3000), spli
 ```
 opf-ml-surrogate/
 ├── config/default.yaml
-├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF
+├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF · 08 learn-secure
 ├── src/opfml/                # library (incl. contingency.py)
 ├── tests/test_smoke.py
 ├── docs/results/             # real results CSVs + 8 figures (rendered above)
