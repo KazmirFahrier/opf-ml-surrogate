@@ -44,6 +44,8 @@ A proper **SC-DCOPF** (`src/opfml/scdcopf.py`) enforces post-contingency line fl
 
 On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+14% cost). On the thermally tight 30-bus grid the strict N-1 LP is *infeasible* — a rigorous proof that some standard grids are unsecurable by active-power redispatch and need reactive support or reinforcement. Reproduce with `python scripts/07_scdcopf_demo.py --grid case39`.
 
+**Corrective SC-DCOPF** (`src/opfml/corrective.py`) goes further — it allows post-contingency redispatch within ramp limits, and lifts case39 to **100%** N-1 thermal security (58% → 90% preventive → 100% corrective). case30 stays unsecurable even with *unlimited* corrective ramp, a definitive proof it needs network reinforcement.
+
 ### Learning the secure dispatch (the capstone)
 
 Can a fast surrogate *learn* the secure dispatch? Train one XGBoost on SC-DCOPF labels and one on base AC-OPF labels, then compare AC N-1 thermal security on the case39 test set:
@@ -91,6 +93,7 @@ The SC-trained surrogate **inherits 89% of the solver's security** (vs 51% basel
 | Physics + feasibility restore | `src/opfml/feasibility.py` |
 | **N-1 contingency screening** (islanding-aware) | `src/opfml/contingency.py` |
 | **Security-constrained DC-OPF** (LODF/QP) | `src/opfml/scdcopf.py` |
+| **Corrective SC-DCOPF** (post-contingency redispatch) | `src/opfml/corrective.py` |
 | Preventive SC-OPF (iterative derating) | `src/opfml/scopf.py` |
 | Metrics (gap/feas/N-1/speed) | `src/opfml/evaluate.py` |
 | Figures | `src/opfml/plots.py` |
