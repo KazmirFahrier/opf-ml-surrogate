@@ -61,7 +61,9 @@ On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+
 
 ### Graph neural network surrogate (topology transfer)
 
-A GNN (`src/opfml/gnn.py`) predicts *per-bus* voltage from load + dispatch + the network graph, so one model applies to grids of any size. **In-grid it is excellent** — 4.8 mV-pu voltage MAE on held-out case118, **54% better** than a per-role-mean baseline. **Zero-shot cross-topology transfer is hard** (19.8 vs 17.6 mV-pu on an unseen grid): voltages cluster near nominal so the mean is strong, and fine topology-specific deviations don't transfer with a vanilla GCN — an honestly-reported open problem. Reproduce with `python scripts/09_gnn_transfer.py`.
+A GNN (`src/opfml/gnn.py`) predicts *per-bus* voltage from load + dispatch + the network graph, so one model applies to grids of any size. **In-grid it is excellent** — 4.8 mV-pu voltage MAE on held-out case118, **54% better** than a per-role-mean baseline.
+
+**Cracking cross-topology transfer with physics.** A plain topology GCN does *not* transfer (20.9 mV-pu on an unseen grid, worse than the 17.6 baseline). But power flow is governed by line impedances — so weighting each message by **branch susceptance** (1/reactance) instead of raw topology encodes the electrical coupling. This physics-informed operator (`A_phys`) **does transfer: 16.6 mV-pu, beating the baseline** where the plain GCN failed. (Large out-of-scale extrapolation — to a grid 3× bigger than any trained on — is still hard even with physics; the honest residual open problem.) Reproduce with `python scripts/09_gnn_transfer.py`.
 
 ### Learning the secure dispatch (the capstone)
 

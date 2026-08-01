@@ -35,15 +35,31 @@ class GridGraph:
         self.idx = {b: i for i, b in enumerate(self.buses)}
         n = len(self.buses)
 
-        A = np.eye(n)                                   # self loops
+        A = np.eye(n)                                   # topology adjacency + self loops
+        W = np.eye(n)                                   # susceptance-weighted adjacency
+        base = 100.0
         for _, r in net.line.iterrows():
+            if not r.get("in_service", True):
+                continue
             a, b = self.idx[r["from_bus"]], self.idx[r["to_bus"]]
             A[a, b] = A[b, a] = 1.0
+            vn = float(net.bus.at[r["from_bus"], "vn_kv"])
+            zbase = vn * vn / base
+            x_pu = abs(float(r["x_ohm_per_km"]) * float(r["length_km"])) / max(zbase, 1e-6)
+            w = 1.0 / max(x_pu, 1e-3)                     # electrical coupling ~ 1/reactance
+            W[a, b] += w; W[b, a] += w
         for _, r in net.trafo.iterrows():
+            if not r.get("in_service", True):
+                continue
             a, b = self.idx[r["hv_bus"]], self.idx[r["lv_bus"]]
             A[a, b] = A[b, a] = 1.0
+            x_pu = max(abs(float(r["vk_percent"])) / 100.0, 1e-3) * base / max(float(r["sn_mva"]), 1e-3)
+            w = 1.0 / max(x_pu, 1e-3)
+            W[a, b] += w; W[b, a] += w
         d = A.sum(1)
-        self.A_norm = (A / d[:, None]).astype(np.float32)   # mean aggregation
+        self.A_norm = (A / d[:, None]).astype(np.float32)     # plain mean aggregation
+        dw = W.sum(1)
+        self.A_phys = (W / dw[:, None]).astype(np.float32)    # susceptance-weighted (physics)
 
         self.is_gen = np.zeros(n, np.float32)
         for b in net.gen["bus"].tolist() + net.sgen["bus"].tolist():

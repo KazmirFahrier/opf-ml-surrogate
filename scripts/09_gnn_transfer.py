@@ -44,13 +44,13 @@ def _baseline(train_pairs, g_te, Y_te):
     return float(np.mean(e))
 
 
-def _train_eval(train_sets, test_set, epochs):
+def _train_eval(train_sets, test_set, epochs, adj="A_phys"):
     import torch
     torch.manual_seed(0); np.random.seed(0)
     mean, std = fit_scaler([f for g, F, Y in train_sets for f in F])
 
     def pack(g, F, Y):
-        A = torch.tensor(g.A_norm)
+        A = torch.tensor(getattr(g, adj))       # A_norm (topology) or A_phys (susceptance)
         return [(torch.tensor(apply_scaler(X, mean, std)), A, torch.tensor(y)) for X, y in zip(F, Y)]
     items = [it for g, F, Y in train_sets for it in pack(g, F, Y)]
     g_te, F_te, Y_te = test_set
@@ -86,9 +86,13 @@ def main():
           f"({100*(1-ig_g/ig_b):.0f}% better)")
 
     trains = [_load(x, 180, args.data) for x in args.train]
-    tr_g, tr_b = _train_eval(trains, _load(args.test, 150, args.data), max(70, args.epochs // 2))
-    print(f"[gnn] transfer ->{args.test}: GNN {1000*tr_g:.1f} mV-pu  vs baseline {1000*tr_b:.1f}  "
-          f"({100*(1-tr_g/tr_b):+.0f}%; transfer is hard)")
+    test = _load(args.test, 150, args.data)
+    ep = max(70, args.epochs // 2)
+    pl, base = _train_eval(trains, test, ep, adj="A_norm")     # plain topology GCN
+    ph, _ = _train_eval(trains, test, ep, adj="A_phys")        # physics (susceptance) GCN
+    print(f"[gnn] transfer ->{args.test}: plain GCN {1000*pl:.1f}  physics GCN {1000*ph:.1f}  "
+          f"baseline {1000*base:.1f} mV-pu  "
+          f"(physics {'beats' if ph < base else 'below'} baseline)")
 
 
 if __name__ == "__main__":
