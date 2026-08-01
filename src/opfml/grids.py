@@ -19,6 +19,7 @@ _GRID_FACTORIES = {
     "case30": nw.case30,
     "case39": nw.case39,      # New England 39-bus
     "case57": nw.case57,
+    "case89pegase": nw.case89pegase,     # PEGASE 89-bus (extra transfer-study grid)
     "case118": nw.case118,
     "case145": nw.case145,               # 145-bus (intermediate out-of-scale training grid)
     "case_illinois200": nw.case_illinois200,  # ACTIVSg 200-bus (near-case300 training grid)
@@ -33,6 +34,9 @@ _GRID_FACTORIES = {
 # physics. ``max_loading_percent: None`` drops the thermal cap; ``relax_q: True``
 # widens generator/ext-grid reactive limits (needed by the synthetic ACTIVSg200).
 _LIMIT_RELAXATIONS = {
+    "case9":            {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
+    "case24":           {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
+    "case89pegase":     {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
     "case300":          {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": 150.0},
     "case145":          {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None},
     "case_illinois200": {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
@@ -53,14 +57,13 @@ def load_grid(name: str):
         net.bus["min_vm_pu"] = rel["min_vm_pu"]
         net.bus["max_vm_pu"] = rel["max_vm_pu"]
         th = rel.get("max_loading_percent", 100.0)
-        if th is None:
-            for tbl in (net.line, net.trafo):
-                if "max_loading_percent" in tbl:
-                    tbl.drop(columns=["max_loading_percent"], inplace=True, errors="ignore")
-        else:
-            net.line["max_loading_percent"] = th
-            if len(net.trafo):
-                net.trafo["max_loading_percent"] = th
+        # ``None`` effectively removes the thermal cap; we set a very large value
+        # rather than dropping the column so downstream code that reads
+        # ``max_loading_percent`` (feasibility/evaluation) keeps working.
+        th = 1e5 if th is None else th
+        net.line["max_loading_percent"] = th
+        if len(net.trafo):
+            net.trafo["max_loading_percent"] = th
         if rel.get("relax_q"):
             for tbl in (net.gen, net.ext_grid):
                 if len(tbl):

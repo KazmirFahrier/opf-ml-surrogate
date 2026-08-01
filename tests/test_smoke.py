@@ -126,7 +126,7 @@ def test_case300_loads():
     # intermediate out-of-scale training grids register and relax correctly
     n200 = load_grid("case_illinois200")
     assert grid_summary(n200)["n_bus"] == 200
-    assert "max_loading_percent" not in n200.line.columns  # thermal cap dropped
+    assert float(n200.line["max_loading_percent"].min()) >= 1e4  # thermal cap effectively removed
     assert float(n200.gen["max_q_mvar"].max()) >= 1e4 - 1  # reactive limits widened
 
 

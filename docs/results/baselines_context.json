@@ -1,0 +1,16 @@
+{
+  "case118": {
+    "role_mean_floor": 12.6,
+    "naive_physics_gcn": 40.0,
+    "scale_robust_oos_ens": 10.5,
+    "ingrid_oracle_computelimited": 8.9,
+    "ingrid_oracle_fulltrain_v11": 4.8
+  },
+  "case300": {
+    "role_mean_floor": 26.7,
+    "naive_physics_gcn": 48.2,
+    "scale_robust_oos_ens": 26.1,
+    "ingrid_oracle_computelimited": 22.5
+  },
+  "note": "in-grid oracle = scale-robust GNN trained directly on target held-out split (compute-limited: 150/120 samples, 2 seeds). Shows learnable headroom: large on near-nominal case118, small on wide-regime stressed case300 -> explains shrinking out-of-scale margins."
+}

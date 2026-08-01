@@ -1,0 +1,153 @@
+{
+  "n": 17,
+  "rows": [
+    {
+      "grid": "case9",
+      "target": "case1354pegase",
+      "transfer": 49.91,
+      "prior_base": 47.96,
+      "scale_ratio": 150.4,
+      "regime_dist": 0.0536
+    },
+    {
+      "grid": "case14",
+      "target": "case1354pegase",
+      "transfer": 27.12,
+      "prior_base": 28.39,
+      "scale_ratio": 96.7,
+      "regime_dist": 0.0238
+    },
+    {
+      "grid": "case24",
+      "target": "case1354pegase",
+      "transfer": 46.22,
+      "prior_base": 39.52,
+      "scale_ratio": 56.4,
+      "regime_dist": 0.0467
+    },
+    {
+      "grid": "case30",
+      "target": "case1354pegase",
+      "transfer": 70.56,
+      "prior_base": 68.04,
+      "scale_ratio": 45.1,
+      "regime_dist": 0.0706
+    },
+    {
+      "grid": "case39",
+      "target": "case1354pegase",
+      "transfer": 18.9,
+      "prior_base": 18.01,
+      "scale_ratio": 34.7,
+      "regime_dist": 0.009
+    },
+    {
+      "grid": "case89pegase",
+      "target": "case1354pegase",
+      "transfer": 33.4,
+      "prior_base": 33.4,
+      "scale_ratio": 15.2,
+      "regime_dist": 0.0347
+    },
+    {
+      "grid": "case118",
+      "target": "case1354pegase",
+      "transfer": 18.25,
+      "prior_base": 19.19,
+      "scale_ratio": 11.5,
+      "regime_dist": 0.0064
+    },
+    {
+      "grid": "case_illinois200",
+      "target": "case1354pegase",
+      "transfer": 22.33,
+      "prior_base": 21.93,
+      "scale_ratio": 6.8,
+      "regime_dist": 0.0171
+    },
+    {
+      "grid": "case300",
+      "target": "case1354pegase",
+      "transfer": 33.73,
+      "prior_base": 31.8,
+      "scale_ratio": 4.5,
+      "regime_dist": 0.0383
+    },
+    {
+      "grid": "case9",
+      "target": "case300",
+      "transfer": 34.18,
+      "prior_base": 30.98,
+      "scale_ratio": 33.3,
+      "regime_dist": 0.0313
+    },
+    {
+      "grid": "case14",
+      "target": "case300",
+      "transfer": 32.6,
+      "prior_base": 26.75,
+      "scale_ratio": 21.4,
+      "regime_dist": 0.0145
+    },
+    {
+      "grid": "case24",
+      "target": "case300",
+      "transfer": 31.78,
+      "prior_base": 26.69,
+      "scale_ratio": 12.5,
+      "regime_dist": 0.0084
+    },
+    {
+      "grid": "case30",
+      "target": "case300",
+      "transfer": 49.95,
+      "prior_base": 45.39,
+      "scale_ratio": 10.0,
+      "regime_dist": 0.0575
+    },
+    {
+      "grid": "case39",
+      "target": "case300",
+      "transfer": 35.59,
+      "prior_base": 33.38,
+      "scale_ratio": 7.7,
+      "regime_dist": 0.0293
+    },
+    {
+      "grid": "case89pegase",
+      "target": "case300",
+      "transfer": 31.11,
+      "prior_base": 26.52,
+      "scale_ratio": 3.4,
+      "regime_dist": 0.0134
+    },
+    {
+      "grid": "case118",
+      "target": "case300",
+      "transfer": 30.36,
+      "prior_base": 30.36,
+      "scale_ratio": 2.5,
+      "regime_dist": 0.0329
+    },
+    {
+      "grid": "case_illinois200",
+      "target": "case300",
+      "transfer": 27.6,
+      "prior_base": 27.07,
+      "scale_ratio": 1.5,
+      "regime_dist": 0.0322
+    }
+  ],
+  "prior_pearson": 0.9837354708831062,
+  "prior_spearman": 0.9093137254901962,
+  "scale_pearson": 0.3499231062490323,
+  "scale_spearman": 0.3088235294117647,
+  "prior_pearson_ci": [
+    0.9388611124190351,
+    0.9945987424849296
+  ],
+  "scale_pearson_ci": [
+    -0.15078226393039001,
+    0.7381733805720585
+  ]
+}
