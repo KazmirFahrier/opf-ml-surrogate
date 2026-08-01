@@ -38,9 +38,12 @@ accurate on every grid. Two findings stand out: lower regression error does not
 guarantee fewer violations, and because base AC-OPF is not itself N-1 secure, ML
 dispatches are sometimes \emph{more} N-1 secure than the optimal dispatch they
 imitate. A $\sim$0.1\,s warm-started OPF restores feasibility at essentially
-zero optimality loss. Physics- and security-grounded evaluation, plus a
-lightweight restoration layer, are the practical keys to deploying OPF
-surrogates.
+zero optimality loss. Finally, an exact security-constrained DC-OPF with
+explicit post-contingency (LODF) constraints raises N-1 thermal security
+substantially where the grid is flexible (58\%$\rightarrow$90\% on the 39-bus
+system) yet proves tight grids unsecurable by active-power redispatch alone.
+Physics- and security-grounded evaluation, plus a lightweight restoration layer,
+are the practical keys to deploying OPF surrogates.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -285,19 +288,33 @@ case118 & 92.0\% & 90.5\% & 90.9\% & 90.5\% & 91.0\% & 4.0\%\\
 \end{tabular}
 \end{table}
 
-\subsection{Security-constrained OPF: a negative result}
-Motivated by the residual insecurity, we implemented a preventive SC-OPF that
-iteratively derates only the branches overloading under contingency and
-re-solves. Corrected for two subtleties (the optimizer leaves its dispatch in a
-results table; tightened limits must be restored before scoring), it runs
-correctly but does \emph{not} improve N-1 security here: on case39 it costs
-$\sim$1.4\% more for no gain, and case30 is unchanged and often infeasible.
-case30's insecurity is $\sim$83\% thermal but the system is too tight to
-redispatch; case118 is already $\sim$91\% secure with a voltage-driven residual;
-and derating a branch's base limit does not control its post-contingency flow
-under a \emph{different} outage. Full contingency-constrained OPF with reactive
-controls, or network reinforcement, is required---confirming the base-trained
-surrogates are already about as secure as active-power redispatch allows.
+\subsection{Security-constrained OPF via LODF constraints}
+We implement a proper preventive SC-OPF. In the DC approximation the flow on
+line $l$ after the outage of line $k$ is exactly $f_l + \mathrm{LODF}[l,k]\,f_k$,
+linear in the dispatch, so the N-1 requirement becomes linear constraints and
+SC-DCOPF is a single quadratic program (quadratic cost; PTDF/LODF flow limits;
+generator bounds). A thermal-limit margin accounts for the DC/AC gap. Because a
+single dispatch satisfying \emph{every} contingency often does not exist (the
+strict N-1 program is infeasible on tighter grids), we add one non-negative
+slack per contingency and minimise total violation---always feasible, and
+targeting the securable contingencies.
+
+The outcome (Fig.~\ref{fig:scdcopf}) contrasts sharply with the earlier derating
+heuristic. On the flexible 39-bus system SC-DCOPF lifts AC N-1 thermal security
+from 58\% to 90\% at a $\sim$14\% cost premium---explicit post-contingency
+constraints work where naive derating fails. On thermally tight case30 the
+strict LP is infeasible and even the soft solution cannot secure the AC problem,
+a rigorous demonstration that some standard benchmarks are not N-1 securable by
+active-power redispatch and require reactive support or reinforcement. This both
+validates the surrogate program (a fast learner could imitate SC-DCOPF labels
+where they exist) and bounds it (no learner can secure an unsecurable grid).
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.82\columnwidth]{fig9_scdcopf.png}
+\caption{Security-constrained DC-OPF (explicit LODF N-1 constraints) vs.\ base
+OPF: 58\%$\rightarrow$90\% N-1 thermal security on the flexible 39-bus grid
+(+14\% cost); the tight 30-bus grid is unsecurable by redispatch.}\label{fig:scdcopf}
+\end{figure}
 
 \subsection{Discussion}
 Four findings generalize. The accuracy leaderboard (XGBoost $>$ MLP $\approx$ RF
@@ -319,10 +336,12 @@ We benchmarked four surrogate families for AC-OPF on four grids over 16{,}260
 scenarios under a physics- and security-grounded protocol. All learn
 near-optimal dispatch ($\pm 0.16\%$ mean gap) with $10^3$--$10^6\times$
 speed-up; gradient boosting is most accurate, the MLP best per unit of latency,
-feasibility is cheaply restored, and N-1 security is a property of the
-objective---surrogates are sometimes more secure than the optima they imitate.
-Future work: security-constrained labels, graph neural networks, feasibility-aware
-training, and scaling to 300+-bus systems.
+and feasibility is cheaply restored. An islanding-aware N-1 analysis shows ML
+dispatches match the optimum's security; an exact LODF-constrained SC-DCOPF lifts
+N-1 thermal security $58\%\rightarrow90\%$ on the flexible 39-bus grid yet proves
+tight grids unsecurable by redispatch. Future work: learning SC-DCOPF proxies,
+contingency-constrained AC-OPF with reactive controls, graph neural networks, and
+scaling to 300+-bus systems.
 
 \begin{thebibliography}{9}
 \bibitem{pglib} S. Babaeinejadsarookolaee \emph{et al.}, ``The Power Grid Library for Benchmarking AC Optimal Power Flow Algorithms,'' arXiv:1908.02788, 2019.

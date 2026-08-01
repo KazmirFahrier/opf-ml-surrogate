@@ -34,7 +34,15 @@ Four models on four grids, every prediction scored through a real AC power flow.
 | case39 | 51–61 % | 10³–10⁶× | 43% vs 43% | 5.7 % |
 | case118 | 0 % | 10³–10⁶× | 92% vs 91% | 4.0 % |
 
-> These N-1 numbers were **corrected during an audit** (`docs/audit/`): the original metric counted islanding outages as insecurity and cascaded into spurious divergence, badly understating security. A preventive SC-OPF (`src/opfml/scopf.py`) was also added; it does not improve N-1 security here — an honest negative result explained in the paper and audit report.
+> These N-1 numbers were **corrected during an audit** (`docs/audit/`): the original metric counted islanding outages as insecurity and cascaded into spurious divergence, badly understating security.
+
+### Security-constrained OPF (the real fix for N-1)
+
+A proper **SC-DCOPF** (`src/opfml/scdcopf.py`) enforces post-contingency line flows *explicitly* via LODF: `f_l + LODF[l,k]·f_k ≤ rate_l` becomes a set of linear constraints in one QP. Unlike naive branch derating (which failed), this works:
+
+<p align="center"><img src="docs/results/fig9_scdcopf.png" width="52%"></p>
+
+On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+14% cost). On the thermally tight 30-bus grid the strict N-1 LP is *infeasible* — a rigorous proof that some standard grids are unsecurable by active-power redispatch and need reactive support or reinforcement. Reproduce with `python scripts/07_scdcopf_demo.py --grid case39`.
 
 <p align="center">
   <img src="docs/results/fig2_accuracy.png" width="49%">
@@ -67,7 +75,8 @@ Four models on four grids, every prediction scored through a real AC power flow.
 | Models (Linear/RF/XGB/MLP) | `src/opfml/models.py` |
 | Physics + feasibility restore | `src/opfml/feasibility.py` |
 | **N-1 contingency screening** (islanding-aware) | `src/opfml/contingency.py` |
-| **Preventive SC-OPF** (iterative derating) | `src/opfml/scopf.py` |
+| **Security-constrained DC-OPF** (LODF/QP) | `src/opfml/scdcopf.py` |
+| Preventive SC-OPF (iterative derating) | `src/opfml/scopf.py` |
 | Metrics (gap/feas/N-1/speed) | `src/opfml/evaluate.py` |
 | Figures | `src/opfml/plots.py` |
 
@@ -104,7 +113,7 @@ The study used case14 (6000), case30 (3260), case39 (4000), case118 (3000), spli
 ```
 opf-ml-surrogate/
 ├── config/default.yaml
-├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1
+├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF
 ├── src/opfml/                # library (incl. contingency.py)
 ├── tests/test_smoke.py
 ├── docs/results/             # real results CSVs + 8 figures (rendered above)

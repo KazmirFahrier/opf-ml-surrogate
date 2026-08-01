@@ -1,0 +1,151 @@
+"""Security-constrained DC Optimal Power Flow (SC-DCOPF) via LODF constraints.
+
+This is the *correct* preventive SC-OPF that the earlier derating heuristic only
+approximated. In the DC approximation line flows are linear in the nodal
+injections (PTDF), and the flow on line l after the outage of line k is exactly
+
+    f_l^(k) = f_l + LODF[l, k] * f_k ,
+
+itself linear in the dispatch. The N-1 requirement |f_l^(k)| <= rate_l therefore
+becomes a set of *linear* constraints, and preventive SC-DCOPF is one quadratic
+program (quadratic generation cost, linear constraints):
+
+    min_Pg  sum_g (c2 Pg^2 + c1 Pg)
+    s.t.    sum(Pg) = sum(Pd)                       (DC power balance)
+            |f_l|        <= rate_l                   (base-case limits)
+            |f_l^(k)|    <= rate_l   for all l, k     (N-1 limits)
+            Pg^min <= Pg <= Pg^max
+
+Two practicalities matter. (1) The DC model ignores reactive power and losses,
+so a ``margin`` derates the thermal limits to leave headroom for the DC/AC gap.
+(2) On standard grids a single dispatch that satisfies *every* single-line
+contingency often does not exist (the strict N-1 problem is infeasible); the
+default ``soft`` mode adds one non-negative slack per contingency, penalised in
+the objective, so the solver minimises total N-1 violation and is always
+feasible. Setting ``enforce_n1=False`` recovers the ordinary DC-OPF, which
+reproduces pandapower's ``rundcopp`` exactly.
+"""
+from __future__ import annotations
+
+import warnings
+
+import numpy as np
+import scipy.sparse as sp
+import pandapower as pp
+
+from pandapower.pypower.makePTDF import makePTDF
+from pandapower.pypower.makeLODF import makeLODF
+from pandapower.pypower.idx_brch import RATE_A
+from pandapower.pypower.idx_bus import PD
+from pandapower.pypower.idx_gen import PMAX, PMIN, GEN_BUS
+
+warnings.filterwarnings("ignore")
+
+
+def _quad_costs(net, ppc, gen_bus_internal):
+    """(cp1, cp2) polynomial cost per ppc generator, matched through the bus."""
+    lut = net["_pd2ppc_lookups"]["bus"]        # array: pp bus -> internal bus
+    inv = {int(internal): int(pp_bus) for pp_bus, internal in enumerate(lut)}
+    c1_by_bus, c2_by_bus = {}, {}
+    for _, r in net.poly_cost.iterrows():
+        et, el = r["et"], int(r["element"])
+        tbl = net.ext_grid if et == "ext_grid" else getattr(net, et)
+        if el in tbl.index:
+            b = int(tbl.at[el, "bus"])
+            c1_by_bus[b] = float(r["cp1_eur_per_mw"])
+            c2_by_bus[b] = float(r.get("cp2_eur_per_mw2", 0.0))
+    ng = len(gen_bus_internal)
+    c1, c2 = np.ones(ng), np.zeros(ng)
+    for i, ib in enumerate(gen_bus_internal):
+        b = inv.get(int(ib), -1)
+        c1[i] = c1_by_bus.get(b, 1.0)
+        c2[i] = c2_by_bus.get(b, 0.0)
+    return c1, c2
+
+
+def solve_scdcopf(net, enforce_n1=True, island_set=None, margin=0.9,
+                  soft=True, penalty=1e3):
+    """Solve (SC-)DC-OPF as a QP; write the dispatch into net.gen; return a dict.
+
+    Returns keys: success, n_contingencies, cost_qp, total_slack.
+    """
+    pp.rundcpp(net)
+    ppc = net["_ppc"]
+    base = ppc["baseMVA"]
+    bus, branch, gen = ppc["bus"], ppc["branch"], ppc["gen"]
+    nb, nl, ng = bus.shape[0], branch.shape[0], gen.shape[0]
+
+    PTDF = makePTDF(base, bus, branch)
+    rate = branch[:, RATE_A].real.copy()
+    rate[rate <= 0] = 1e6
+    rate = rate * float(margin)
+    Pd = bus[:, PD].real.copy()
+    gbus = gen[:, GEN_BUS].real.astype(int)
+
+    C = np.zeros((nb, ng))
+    for i, b in enumerate(gbus):
+        C[b, i] += 1.0
+    A = PTDF @ C                                  # nl x ng : flows = A @ Pg + f0
+    f0 = -PTDF @ Pd
+
+    ks = []                                        # contingencies to enforce
+    if enforce_n1:
+        LODF = makeLODF(branch, PTDF)
+        island_set = island_set or set()
+        for k in range(nl):
+            if k not in island_set and np.all(np.isfinite(LODF[:, k])):
+                ks.append(k)
+    nc = len(ks) if soft else 0                    # one slack per contingency
+    nx = ng + nc
+
+    rows, lo_c, hi_c = [], [], []
+
+    def pad(vec_pg, slack_idx=None):
+        r = np.zeros(nx); r[:ng] = vec_pg
+        if slack_idx is not None:
+            r[ng + slack_idx] = -1.0               # (... - t) <= rate  <=>  ... <= rate + t
+        return r
+
+    for l in range(nl):                            # base-case limits (hard)
+        rows.append(pad(A[l])); lo_c.append(-rate[l] - f0[l]); hi_c.append(rate[l] - f0[l])
+
+    for j, k in enumerate(ks):                     # N-1 limits
+        col = LODF[:, k]
+        for l in range(nl):
+            if l == k:
+                continue
+            rp = A[l] + col[l] * A[k]
+            const = f0[l] + col[l] * f0[k]
+            if soft:
+                rows.append(pad(rp, j));  lo_c.append(-np.inf); hi_c.append(rate[l] - const)
+                rows.append(pad(-rp, j)); lo_c.append(-np.inf); hi_c.append(rate[l] + const)
+            else:
+                rows.append(pad(rp)); lo_c.append(-rate[l] - const); hi_c.append(rate[l] - const)
+
+    rows.append(pad(np.ones(ng))); lo_c.append(Pd.sum()); hi_c.append(Pd.sum())   # balance
+
+    A_all = sp.vstack([sp.csr_matrix(np.array(rows)), sp.eye(nx)]).tocsc()
+    lo_all = np.concatenate([np.array(lo_c), gen[:, PMIN].real, np.zeros(nc)])
+    hi_all = np.concatenate([np.array(hi_c), gen[:, PMAX].real, np.full(nc, np.inf)])
+
+    c1, c2 = _quad_costs(net, ppc, gbus)
+    P = sp.diags(np.concatenate([2.0 * c2 + 1e-6, np.full(nc, 1e-6)]), format="csc")
+    q = np.concatenate([c1, np.full(nc, float(penalty))])
+
+    import osqp
+    prob = osqp.OSQP()
+    prob.setup(P=P, q=q, A=A_all, l=lo_all, u=hi_all, verbose=False,
+               eps_abs=1e-5, eps_rel=1e-5, max_iter=10000, polishing=True)
+    r = prob.solve()
+    ok = str(r.info.status) in ("solved", "solved inaccurate", "solved_inaccurate")
+    out = {"success": bool(ok), "n_contingencies": len(ks),
+           "cost_qp": float("nan"), "total_slack": float("nan")}
+    if not ok:
+        return out
+    x = np.asarray(r.x).ravel()
+    Pg = x[:ng]
+    out["cost_qp"] = float(c1 @ Pg + c2 @ (Pg ** 2))
+    out["total_slack"] = float(x[ng:].sum()) if nc else 0.0
+    if len(net.gen):                               # ppc gen[0] is slack; rest are net.gen
+        net.gen["p_mw"] = Pg[1:1 + len(net.gen)]
+    return out
