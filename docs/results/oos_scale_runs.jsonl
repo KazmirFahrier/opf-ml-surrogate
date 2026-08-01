@@ -1,0 +1,17 @@
+{"name": "baseline", "mean": 12.57, "group": "baseline"}
+{"name": "plain_gcn_L3", "group": "headline", "n": 5, "mean": 39.21193554997444, "std": 13.38203420788004, "seeds": [38.38, 17.08, 35.32, 56.44, 48.84], "ensemble": 30.73, "epochs": 200, "secs": 7.0}
+{"name": "physics_gcn_L3", "group": "headline", "n": 5, "mean": 40.00313691794872, "std": 10.937442368514759, "seeds": [22.13, 34.77, 42.64, 54.41, 46.07], "ensemble": 38.22, "epochs": 200, "secs": 6.2}
+{"name": "physics_gcn_L3_resid", "group": "headline", "n": 5, "mean": 35.648852959275246, "std": 5.684866090264682, "seeds": [37.52, 30.52, 28.93, 44.93, 36.35], "ensemble": 33.59, "epochs": 200, "secs": 6.1}
+{"name": "dphys_L2", "group": "depth_phys", "n": 3, "mean": 37.0248065640529, "std": 6.79033663720313, "seeds": [27.5, 42.83, 40.75], "ensemble": 35.43, "epochs": 200, "secs": 2.2}
+{"name": "dphys_L3", "group": "depth_phys", "n": 3, "mean": 33.17825806637605, "std": 8.447014908190088, "seeds": [22.13, 34.77, 42.64], "ensemble": 30.94, "epochs": 200, "secs": 4.3}
+{"name": "dphys_L5", "group": "depth_phys", "n": 3, "mean": 30.327148735523224, "std": 9.496482308240635, "seeds": [17.73, 40.66, 32.59], "ensemble": 28.93, "epochs": 200, "secs": 7.5}
+{"name": "dphys_L8", "group": "depth_phys", "n": 3, "mean": 22.709881886839867, "std": 4.718916620596285, "seeds": [18.59, 20.23, 29.32], "ensemble": 22.03, "epochs": 200, "secs": 12.8}
+{"name": "dscale_L2", "group": "depth_scale", "n": 3, "mean": 17.1590739240249, "std": 2.743449898199069, "seeds": [20.17, 13.53, 17.77], "ensemble": 14.32, "epochs": 200, "secs": 14.8}
+{"name": "dscale_L4", "group": "depth_scale", "n": 3, "mean": 12.682293852170309, "std": 0.9228921020835021, "seeds": [13.43, 13.23, 11.38], "ensemble": 11.34, "epochs": 200, "secs": 28.8}
+{"name": "dscale_L6", "group": "depth_scale", "n": 3, "mean": 14.04773909598589, "std": 1.15686769686085, "seeds": [15.17, 12.46, 14.52], "ensemble": 12.48, "epochs": 150, "secs": 39.4}
+{"name": "scalegnn_L4_resid_pe", "group": "headline", "n": 5, "mean": 13.399790413677692, "std": 1.2350741568036452, "seeds": [13.43, 13.23, 11.38, 15.25, 13.7], "ensemble": 10.52, "epochs": 200, "note": "split-seed"}
+{"name": "scalegnn_L4_resid", "group": "headline", "n": 5, "mean": 17.192470282316208, "std": 3.6964824534937826, "seeds": [13.52, 14.4, 22.83, 20.33, 14.87], "ensemble": 13.4, "epochs": 200, "note": "split-seed"}
+{"name": "abl_no_global", "group": "ablation", "n": 3, "mean": 15.98350734760364, "std": 1.5185653185157604, "seeds": [17.92, 14.21, 15.83], "ensemble": 13.95, "epochs": 200, "secs": 33.6}
+{"name": "abl_no_multihop", "group": "ablation", "n": 3, "mean": 16.354757671554882, "std": 2.6608091795770075, "seeds": [20.09, 14.11, 14.86], "ensemble": 14.88, "epochs": 200, "secs": 26.4}
+{"name": "abl_no_resid", "group": "ablation", "n": 3, "mean": 15.799320923785368, "std": 2.1841858478989553, "seeds": [15.13, 13.52, 18.74], "ensemble": 12.72, "epochs": 200, "secs": 35.7}
+{"name": "abl_no_physics", "group": "ablation", "n": 3, "mean": 12.980537799497446, "std": 1.7181062289737452, "seeds": [15.23, 12.65, 11.06], "ensemble": 12.1, "epochs": 200, "secs": 32.3}

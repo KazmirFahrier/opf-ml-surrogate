@@ -1,0 +1,124 @@
+"""Scale-robust GNN surrogate for out-of-scale topology transfer.
+
+Motivation
+----------
+The v11 physics GCN (``gnn.py``) transfers *same-scale* (train on 14/30/118,
+apply to the unseen 39-bus grid) but fails *out-of-scale*: a model trained only
+on small grids (14/30/39 buses) does worse than a role-mean baseline when
+applied zero-shot to the much larger 118-bus grid.
+
+Why. The optimal-voltage response to injections is, to first order, a *global*
+operator: linearising the power-flow equations gives dV ~ B^{-1} dP, where B is
+the (susceptance-weighted) network Laplacian. B^{-1} is dense -- every bus feels
+every injection. A K-layer message-passing network can only represent a
+degree-K polynomial in the aggregation operator, i.e. the first K terms of the
+Neumann/Jacobi expansion of that inverse. On a small grid (diameter ~3) three
+hops already span the system, so a shallow GCN suffices; on a 118-bus grid the
+diameter is larger, so a shallow model trained on small grids never learned the
+long-range coupling it now needs. The fixes are therefore (a) *depth* -- more
+message-passing steps = more terms of the inverse -- and (b) an explicit
+*global-context channel* that gives every bus an O(1)-hop path to a system-wide
+summary (a learned proxy for the slack reference and aggregate demand), which is
+diameter-independent and hence scale-robust.
+
+``ScaleGNN`` adds three switchable ingredients over the plain GCN, so each can
+be ablated:
+  * ``use_multihop`` : each layer aggregates over 1- and 2-hop physics
+                       neighbourhoods (A_phys and A_phys^2), doubling reach/step.
+  * ``use_global``   : a mean-pool of node states is broadcast back to every
+                       node and fused into the update (the global channel).
+  * ``residual``     : residual connection + LayerNorm so depth does not
+                       over-smooth.
+Weights are shared across nodes and the model consumes only per-bus features
+plus the susceptance-weighted graph, so a single trained model applies to any
+grid size/topology -- exactly as ``gnn.py``.
+"""
+from __future__ import annotations
+
+
+def build_scale_model(in_feat=6, hidden=64, layers=4,
+                      use_global=True, use_multihop=True, residual=True):
+    import torch
+    import torch.nn as nn
+
+    class ScaleGNN(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.layers = layers
+            self.use_global = use_global
+            self.use_multihop = use_multihop
+            self.residual = residual
+            self.inp = nn.Linear(in_feat, hidden)
+            # fan-in per update: self + 1-hop (+ 2-hop) (+ global)
+            fan = 2 + (1 if use_multihop else 0) + (1 if use_global else 0)
+            self.upd = nn.ModuleList(nn.Linear(fan * hidden, hidden) for _ in range(layers))
+            self.norm = nn.ModuleList(nn.LayerNorm(hidden) for _ in range(layers))
+            if use_global:
+                self.gpool = nn.ModuleList(nn.Linear(hidden, hidden) for _ in range(layers))
+            self.head = nn.Sequential(nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, 1))
+            self.act = nn.ReLU()
+
+        def forward(self, X, A):                     # X:[N,F] or [B,N,F]; A:[N,N]
+            node_dim = -2                            # works for both 2-D and batched 3-D X
+            h = self.act(self.inp(X))
+            for k in range(self.layers):
+                m1 = torch.matmul(A, h)              # 1-hop physics aggregation (broadcasts over batch)
+                parts = [h, m1]
+                if self.use_multihop:
+                    parts.append(torch.matmul(A, m1))   # 2-hop
+                if self.use_global:
+                    g = self.act(self.gpool[k](h.mean(node_dim, keepdim=True)))  # pool over nodes
+                    parts.append(g.expand_as(h))
+                upd = self.upd[k](torch.cat(parts, dim=-1))
+                upd = self.act(self.norm[k](upd))
+                h = h + upd if self.residual else upd
+            return self.head(h).squeeze(-1)          # [N] or [B,N]
+
+    return ScaleGNN()
+
+
+# --------------------------------------------------------------------------- #
+# Scale-transfer features (used by scripts/10_gnn_scale.py)
+# --------------------------------------------------------------------------- #
+def slack_hops(graph):
+    """Normalised shortest-path hop distance from every bus to the slack bus.
+
+    Voltage sags with electrical distance from the reference, so this scalar is
+    a *scale-aware positional encoding*: it is grid-independent (a fraction in
+    [0, 1]) yet tells the model where a bus sits relative to the slack, which is
+    exactly the information a shallow local GNN loses on a large unseen grid.
+    """
+    import numpy as np
+    from collections import deque
+    A = graph.A_norm; n = A.shape[0]
+    adj = [np.nonzero((A[i] > 0) & (np.arange(n) != i))[0] for i in range(n)]
+    src = [i for i in range(n) if graph.is_slack[i]] or [0]
+    d = np.full(n, -1.0)
+    q = deque()
+    for s in src:
+        d[s] = 0.0; q.append(s)
+    while q:
+        u = q.popleft()
+        for v in adj[u]:
+            if d[v] < 0:
+                d[v] = d[u] + 1.0; q.append(v)
+    d[d < 0] = d.max() if d.max() > 0 else 1.0
+    return (d / max(d.max(), 1.0)).astype(np.float32)
+
+
+def role_means(train_graphs_targets):
+    """Per-role (slack/gen/load) mean optimal voltage over the training grids."""
+    import numpy as np
+    roles = {"s": [], "g": [], "l": []}
+    for g, Y in train_graphs_targets:
+        for y in Y:
+            for b in range(len(g.buses)):
+                roles["s" if g.is_slack[b] else ("g" if g.is_gen[b] else "l")].append(y[b])
+    return {k: float(np.mean(v)) for k, v in roles.items() if v}
+
+
+def role_prior(graph, rm):
+    """Broadcast the role-mean voltage to every bus of ``graph`` (the prior)."""
+    import numpy as np
+    return np.array([rm["s"] if graph.is_slack[b] else (rm["g"] if graph.is_gen[b] else rm["l"])
+                     for b in range(len(graph.buses))], np.float32)

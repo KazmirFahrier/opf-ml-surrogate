@@ -1,0 +1,152 @@
+#!/usr/bin/env python
+"""Step 10 -- OUT-OF-SCALE topology transfer for the GNN voltage surrogate.
+
+Script 09 showed the physics (susceptance-weighted) GCN transfers *same-scale*
+(train on 14/30/118, apply to the unseen 39-bus grid). This script studies the
+harder *out-of-scale* regime: train only on small grids {case14, case30,
+case39} and apply the model zero-shot to the much larger case118 (3-8x bigger
+than anything seen in training). There, the plain and physics GCNs both do worse
+than a per-role mean baseline.
+
+We show a scale-robust configuration (opfml/gnn2.py) closes and crosses that gap:
+    physics aggregation
+  + depth (more message-passing = more terms of the inverse-Laplacian operator)
+  + a global-context channel (an O(1)-hop path to a system-wide summary)
+  + a scale-aware positional encoding (normalised hop-distance to the slack)
+  + a residual-over-role-prior target (predict the correction to the baseline).
+As a single model it reaches parity with the baseline; as a small seed-ensemble
+it beats it. Ablations (--mode ablation) remove one ingredient at a time.
+
+    python scripts/10_gnn_scale.py --mode headline \
+        --train case14 case30 case39 --test case118 --seeds 5
+
+Requires datasets from 01_generate_data.py (rows carry vm_* and pg_/vg_*).
+"""
+import argparse, json
+
+import _bootstrap  # noqa: F401
+import numpy as np
+
+from opfml.datagen import load_table
+from opfml.gnn import GridGraph, build_model, fit_scaler, apply_scaler
+from opfml.gnn2 import build_scale_model, slack_hops, role_means, role_prior
+
+
+def _load(grid, n, tmpl):
+    df = load_table(tmpl.format(grid=grid)).head(n)
+    g = GridGraph(grid)
+    F = [g.features(df.iloc[i]) for i in range(len(df))]
+    Y = [g.target(df.iloc[i]) for i in range(len(df))]
+    return g, F, Y
+
+
+def _baseline(trains, gte, Yte):
+    rm = role_means([(g, Y) for g, F, Y in trains])
+    p = role_prior(gte, rm)
+    return float(np.mean([np.abs(p - y).mean() for y in Yte]))
+
+
+def _prep(trains, test, adj, resid, pe):
+    import torch
+    mean, std = fit_scaler([f for g, F, Y in trains for f in F])
+    rm = role_means([(g, Y) for g, F, Y in trains])
+
+    def pack(g, F, Y):
+        pr = role_prior(g, rm) if resid else None
+        A = torch.tensor(getattr(g, adj))
+        Xs = [apply_scaler(X, mean, std) for X in F]
+        if resid:
+            c = pr[:, None]; Xs = [np.concatenate([X, c], 1).astype(np.float32) for X in Xs]
+        if pe:
+            h = slack_hops(g)[:, None]; Xs = [np.concatenate([X, h], 1).astype(np.float32) for X in Xs]
+        Xb = torch.tensor(np.stack(Xs)); Yb = torch.tensor(np.stack(Y))
+        prt = torch.tensor(pr) if resid else None
+        return A, Xb, (Yb - prt if resid else Yb), prt
+    return [pack(g, F, Y) for g, F, Y in trains], pack(*test)
+
+
+def _train_pred(make_model, tr, te, epochs, seed):
+    import torch
+    torch.manual_seed(seed); np.random.seed(seed)
+    m = make_model(); opt = torch.optim.Adam(m.parameters(), lr=3e-3, weight_decay=1e-5)
+    lf = torch.nn.MSELoss()
+    for _ in range(epochs):
+        m.train(); opt.zero_grad(); loss = 0.0
+        for A, Xb, tgt, prt in tr:
+            loss = loss + lf(m(Xb, A), tgt)
+        loss.backward(); opt.step()
+    A, X, tgt, prt = te; m.eval()
+    with torch.no_grad():
+        return m(X, A).numpy()
+
+
+def _mae(out, te, resid):
+    A, X, tgt, prt = te
+    pred = out + (prt.numpy() if resid else 0.0)
+    tru = (tgt + (prt if resid else 0)).numpy()
+    return float(np.abs(pred - tru).mean())
+
+
+def _run(make_model, trains, test, adj, resid, pe, epochs, seeds):
+    tr, te = _prep(trains, test, adj, resid, pe)
+    preds = [_train_pred(make_model, tr, te, epochs, s) for s in seeds]
+    maes = np.array([1000 * _mae(p, te, resid) for p in preds])
+    ens = 1000 * _mae(np.mean(preds, 0), te, resid)
+    return maes, ens
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["headline", "ablation", "depth"], default="headline")
+    ap.add_argument("--train", nargs="+", default=["case14", "case30", "case39"])
+    ap.add_argument("--test", default="case118")
+    ap.add_argument("--data", default="data/{grid}_raw.parquet")
+    ap.add_argument("--epochs", type=int, default=200)
+    ap.add_argument("--seeds", type=int, default=5)
+    ap.add_argument("--ntrain", type=int, default=180)
+    ap.add_argument("--ntest", type=int, default=150)
+    args = ap.parse_args()
+    seeds = list(range(args.seeds))
+
+    trains = [_load(x, args.ntrain, args.data) for x in args.train]
+    test = _load(args.test, args.ntest, args.data)
+    base = 1000 * _baseline(trains, test[0], test[2])
+    print(f"[scale] out-of-scale {'+'.join(args.train)} -> {args.test} | role-mean baseline {base:.1f} mV-pu")
+
+    sg = lambda **kw: (lambda: build_scale_model(**kw))
+    gcn = lambda L, inf: (lambda: build_model(in_feat=inf, layers=L))
+
+    if args.mode == "headline":
+        cfgs = [
+            ("plain GCN",             gcn(3, 6), "A_norm", False, False),
+            ("physics GCN",           gcn(3, 6), "A_phys", False, False),
+            ("physics GCN + prior",   gcn(3, 7), "A_phys", True,  False),
+            ("scale-robust GNN",      sg(in_feat=7, layers=4), "A_phys", True, False),
+            ("scale-robust + pos.enc.", sg(in_feat=8, layers=4), "A_phys", True, True),
+        ]
+    elif args.mode == "ablation":
+        F = dict(use_global=True, use_multihop=True, residual=True)
+        cfgs = [
+            ("full",         sg(in_feat=8, layers=4, **F), "A_phys", True,  True),
+            ("- pos.enc.",   sg(in_feat=7, layers=4, **F), "A_phys", True,  False),
+            ("- global",     sg(in_feat=8, layers=4, **{**F, "use_global": False}), "A_phys", True, True),
+            ("- multihop",   sg(in_feat=8, layers=4, **{**F, "use_multihop": False}), "A_phys", True, True),
+            ("- prior",      sg(in_feat=7, layers=4, **F), "A_phys", False, True),
+            ("- physics",    sg(in_feat=8, layers=4, **F), "A_norm", True,  True),
+        ]
+    else:  # depth
+        cfgs = [(f"physics GCN L{L}", gcn(L, 6), "A_phys", False, False) for L in (2, 3, 5, 8)]
+        cfgs += [(f"scale-robust L{L}", sg(in_feat=8, layers=L), "A_phys", True, True) for L in (2, 4, 6)]
+
+    results = {"baseline": round(base, 2), "rows": {}}
+    for name, mk, adj, resid, pe in cfgs:
+        maes, ens = _run(mk, trains, test, adj, resid, pe, args.epochs, seeds)
+        results["rows"][name] = {"mean": round(float(maes.mean()), 2),
+                                 "std": round(float(maes.std()), 2), "ensemble": round(float(ens), 2)}
+        tag = "beats baseline" if ens < base else ("parity" if maes.mean() <= base * 1.1 else "")
+        print(f"  {name:24s} {maes.mean():5.1f} +/- {maes.std():4.1f}   ensemble {ens:5.1f}   {tag}")
+    print(json.dumps(results))
+
+
+if __name__ == "__main__":
+    main()

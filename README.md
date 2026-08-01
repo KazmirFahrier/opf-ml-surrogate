@@ -63,7 +63,16 @@ On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+
 
 A GNN (`src/opfml/gnn.py`) predicts *per-bus* voltage from load + dispatch + the network graph, so one model applies to grids of any size. **In-grid it is excellent** — 4.8 mV-pu voltage MAE on held-out case118, **54% better** than a per-role-mean baseline.
 
-**Cracking cross-topology transfer with physics.** A plain topology GCN does *not* transfer (20.9 mV-pu on an unseen grid, worse than the 17.6 baseline). But power flow is governed by line impedances — so weighting each message by **branch susceptance** (1/reactance) instead of raw topology encodes the electrical coupling. This physics-informed operator (`A_phys`) **does transfer: 16.6 mV-pu, beating the baseline** where the plain GCN failed. (Large out-of-scale extrapolation — to a grid 3× bigger than any trained on — is still hard even with physics; the honest residual open problem.) Reproduce with `python scripts/09_gnn_transfer.py`.
+**Same-scale transfer with physics.** A plain topology GCN does *not* transfer (20.9 mV-pu on an unseen grid, worse than the 17.6 baseline). But power flow is governed by line impedances — so weighting each message by **branch susceptance** (1/reactance) instead of raw topology encodes the electrical coupling. This physics-informed operator (`A_phys`) **does transfer: 16.6 mV-pu, beating the baseline** where the plain GCN failed. Reproduce with `python scripts/09_gnn_transfer.py`.
+
+**Out-of-scale transfer (train small, deploy big).** The harder test: train *only* on the 14/30/39-bus grids and apply the model zero-shot to case118, **3–8× larger** than anything seen. Here both the plain and physics GCNs collapse (≈40 mV-pu, far worse than the 12.6 role-mean baseline) — voltage response is a *global* (inverse-Laplacian) operator a shallow local GNN can't represent out-of-scale. A **scale-robust GNN** (`src/opfml/gnn2.py`) fixes it with depth, a **global-context channel**, a **slack-distance positional encoding**, and a **residual-over-baseline** target: a single model reaches parity (13.4 mV-pu) and a **5-seed ensemble beats the baseline — 10.5 vs 12.6 mV-pu (−17%)**, the first config to cross it out-of-scale. Ablations confirm every ingredient helps. Reproduce with `python scripts/10_gnn_scale.py --mode headline` (and `--mode ablation` / `--mode depth`).
+
+| Out-of-scale: train {14,30,39} → test case118 | single (mean±sd) | ensemble |
+|---|---:|---:|
+| role-mean baseline | — | 12.6 |
+| plain topology GCN | 39.2 ± 13.4 | 30.7 |
+| physics (susceptance) GCN | 40.0 ± 10.9 | 38.2 |
+| **scale-robust GNN + pos. enc. (ours)** | **13.4 ± 1.2** | **10.5** |
 
 ### Learning the secure dispatch (the capstone)
 
@@ -152,7 +161,7 @@ The study used case14 (6000), case30 (3260), case39 (4000), case118 (3000), spli
 ```
 opf-ml-surrogate/
 ├── config/default.yaml
-├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF · 08 learn-secure · 09 GNN
+├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF · 08 learn-secure · 09 GNN transfer · 10 out-of-scale GNN
 ├── src/opfml/                # library (incl. contingency.py)
 ├── tests/test_smoke.py
 ├── docs/results/             # real results CSVs + 8 figures (rendered above)

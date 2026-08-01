@@ -42,8 +42,16 @@ zero optimality loss. Finally, an exact security-constrained DC-OPF with
 explicit post-contingency (LODF) constraints raises N-1 thermal security
 substantially where the grid is flexible (58\%$\rightarrow$90\% on the 39-bus
 system) yet proves tight grids unsecurable by active-power redispatch alone.
-Physics- and security-grounded evaluation, plus a lightweight restoration layer,
-are the practical keys to deploying OPF surrogates.
+Finally, a graph-neural-network surrogate that predicts per-bus voltages
+transfers across topologies: a susceptance-weighted operator crosses to an
+unseen same-size grid, and---for the harder \emph{out-of-scale} case of applying
+a model trained only on 14/30/39-bus grids to the $3$--$8\times$ larger 118-bus
+system---a scale-robust design (depth, a global-context channel, a
+slack-distance positional encoding, and a residual-over-baseline target) is the
+first configuration to reach parity as a single model and beat the role-mean
+baseline as a seed-ensemble ($10.5$ vs $12.6$\,mV-pu), where the plain and
+physics GCNs fail. Physics- and security-grounded evaluation, plus a lightweight
+restoration layer, are the practical keys to deploying OPF surrogates.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -403,10 +411,10 @@ worse than the 17.6 baseline). The fix is physical: power flow is governed by
 line impedances, so weighting each message by branch susceptance
 ($1/\text{reactance}$) rather than raw topology encodes the electrical coupling.
 This physics-informed operator \emph{does} transfer---16.6\,mV-pu, beating the
-baseline where the plain GCN failed (Fig.~\ref{fig:gnn}, left). Two caveats: the
-near-nominal clustering makes the margin modest, and large out-of-scale
-extrapolation (to a grid several times larger than any trained on) is still hard
-even with the physics operator---locating the residual open problem precisely.
+baseline where the plain GCN failed (Fig.~\ref{fig:gnn}, left). This is
+\emph{same-scale} transfer: the training set already includes the 118-bus grid,
+so the model sees the target's scale. The harder \emph{out-of-scale} regime, and
+a design that survives it, is the subject of the next subsection.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\columnwidth]{fig13_gnn.png}
@@ -416,14 +424,97 @@ grid a plain GCN (20.9) fails but a physics-informed susceptance-weighted GCN
 held-out case118 (4.8\,mV-pu, 54\% below baseline).}\label{fig:gnn}
 \end{figure}
 
+\subsection{Out-of-scale transfer: closing the gap}
+Same-scale transfer is the easy half of the promise. The operationally valuable
+case is \emph{out-of-scale}: train where labels are cheap (small grids) and
+deploy on a large system never seen at any scale. We test the extreme version---
+train only on \{case14, case30, case39\} (14--39 buses) and apply the model
+zero-shot to case118, $3$--$8\times$ larger than anything in training. Here both
+earlier models collapse: averaged over five seeds the plain GCN scores
+$39.2\pm13.4$\,mV-pu and the physics GCN $40.0\pm10.9$, \emph{both far worse}
+than the $12.6$ role-mean baseline (Fig.~\ref{fig:scale}a). Susceptance
+weighting, decisive same-scale, is not enough when the test grid's scale is
+unseen.
+
+\emph{Why it fails.} Linearising the power-flow equations gives
+$\Delta\mathbf V \approx \mathbf B^{-1}\Delta\mathbf P$, where $\mathbf B$ is the
+susceptance-weighted network Laplacian. The response operator $\mathbf B^{-1}$
+is \emph{dense}---every bus feels every injection---so predicting voltage is a
+global computation. A $K$-layer message-passing network represents only a
+degree-$K$ polynomial in its aggregation operator, i.e.\ the first $K$ terms of
+the Neumann expansion of that inverse. On a small grid (diameter $\sim$3) three
+hops already span the system, so a shallow GCN suffices; trained only on such
+grids it never learned the long-range coupling---nor any notion of distance to
+the reference bus---that a 118-bus grid demands.
+
+\emph{The fix} follows directly (\texttt{opfml/gnn2.py}): (i) \textbf{depth}, so
+more message-passing steps supply more terms of the inverse operator; (ii) a
+\textbf{global-context channel}, a mean-pool of node states broadcast back to
+every bus, giving an $O(1)$-hop, diameter-independent path to a system-wide
+summary (a learned proxy for the slack reference and aggregate demand);
+(iii) a \textbf{scale-aware positional encoding}, each bus's normalised hop
+distance to the slack---voltage sags with electrical distance, and this scalar
+is grid-independent yet restores the reference information a shallow model loses;
+and (iv) a \textbf{residual-over-baseline target}: the network predicts the
+\emph{correction} to the role-mean prior, so it can only improve on it. With all
+four, a single model reaches parity ($13.4\pm1.2$\,mV-pu vs the $12.6$ baseline)
+and a five-seed ensemble \emph{beats} it, $10.5$\,mV-pu---$17\%$ below baseline
+and the first configuration to cross it out-of-scale (Table~\ref{tab:scale}).
+
+\begin{table}[t]\centering
+\caption{Out-of-scale transfer: train \{14,30,39\}, test case118 (bus-voltage
+MAE, mV-pu; mean$\pm$sd over 5 seeds and the seed-ensemble). Lower is better;
+the role-mean baseline is $12.6$.}\label{tab:scale}
+\small
+\begin{tabular}{lcc}
+\toprule
+Model & single (mean$\pm$sd) & ensemble\\
+\midrule
+plain topology GCN            & $39.2\pm13.4$ & 30.7\\
+physics (susceptance) GCN     & $40.0\pm10.9$ & 38.2\\
+\;+ residual-over-baseline    & $35.6\pm5.7$  & 33.6\\
+scale-robust GNN              & $17.2\pm3.7$  & 13.4\\
+\;+ slack-distance pos.\ enc.\ (ours) & $\mathbf{13.4\pm1.2}$ & $\mathbf{10.5}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig14_scale.png}
+\caption{Out-of-scale transfer (train 14/30/39-bus, test 118-bus).
+(a) Plain and physics GCNs fall far above the role-mean baseline (dashed); the
+scale-robust GNN reaches parity and its ensemble ($\blacklozenge$) beats the
+baseline once the slack-distance positional encoding is added. (b) Depth sweep:
+the physics GCN improves monotonically with depth---consistent with more
+message-passing steps approximating more terms of the $\mathbf B^{-1}$
+operator---but never crosses the baseline; the scale-robust model dips below it
+at depth~4 and over-smooths by depth~6. (c) Ablation: removing any one
+ingredient raises the ensemble error back toward the baseline; the positional
+encoding, global channel and multi-hop reach matter most, while susceptance
+weighting---decisive same-scale---helps least out-of-scale, where global and
+positional information dominate.}\label{fig:scale}
+\end{figure*}
+
+Two honest boundaries remain. The margin is modest because case118 voltages
+cluster near nominal, making the constant-per-role baseline strong; and although
+a single model reaches parity, beating the baseline needed the ensemble. The
+depth sweep and ablation (Fig.~\ref{fig:scale}b,c) nonetheless isolate
+\emph{why} it now works, and the result stands where the previous version had
+marked out-of-scale extrapolation as open. Confirming the pattern on additional
+large systems (300-bus, PEGASE) is the natural next step.
+
 \subsection{Discussion}
 Four findings generalize. The accuracy leaderboard (XGBoost $>$ MLP $\approx$ RF
 $>$ linear) is stable across grid size, but the best deployable model depends on
 the latency budget. Feasibility is only weakly correlated with accuracy and is
 best handled by cheap restoration. N-1 security is governed by the objective, not
 the model---and where a secure dispatch exists, a surrogate can learn it. GNNs
-are strong per-grid surrogates but do not yet transfer zero-shot across
-topologies. Larger datasets tighten the estimates.
+are strong per-grid surrogates and \emph{do} transfer across topologies once the
+right inductive biases are supplied: a susceptance-weighted operator suffices
+same-scale, while out-of-scale transfer additionally needs depth, a global
+channel, and a slack-distance positional encoding---each traceable to the global,
+inverse-Laplacian structure of the voltage response. Larger datasets tighten the
+estimates.
 
 \section{Limitations}
 Speed-ups are measured against PYPOWER (convenient, not the fastest), and
@@ -431,7 +522,10 @@ linear/MLP inference is at the microsecond floor, so those figures are
 order-of-magnitude. Our N-1 study evaluates but does not train for security.
 While datasets here (3{,}000--6{,}000 per grid) exceed typical proofs of concept,
 the largest published studies use tens of thousands of samples on 300+-bus
-systems, reachable with our parallel generator but left to future scaling.
+systems, reachable with our parallel generator but left to future scaling. The
+out-of-scale GNN result is demonstrated on a single large target (case118) and
+crosses the baseline only in ensemble; broader validation across several large
+systems (300-bus, PEGASE) and a stronger single-model margin are open.
 
 \section{Conclusion and Future Work}
 We benchmarked four surrogate families for AC-OPF on four grids over 16{,}260
@@ -441,9 +535,12 @@ speed-up; gradient boosting is most accurate, the MLP best per unit of latency,
 and feasibility is cheaply restored. An islanding-aware N-1 analysis shows ML
 dispatches match the optimum's security; an exact LODF-constrained SC-DCOPF lifts
 N-1 thermal security $58\%\rightarrow90\%$ on the flexible 39-bus grid yet proves
-tight grids unsecurable by redispatch. Future work: learning SC-DCOPF proxies,
-contingency-constrained AC-OPF with reactive controls, graph neural networks, and
-scaling to 300+-bus systems.
+tight grids unsecurable by redispatch. A graph-neural-network voltage surrogate
+transfers across topologies, and with physics-derived inductive biases (depth, a
+global channel, and a slack-distance positional encoding) beats a strong baseline
+even out-of-scale on a grid $3$--$8\times$ larger than any trained on. Future
+work: learning SC-DCOPF proxies, contingency-constrained AC-OPF with reactive
+controls, and validating out-of-scale transfer across 300+-bus systems.
 
 \begin{thebibliography}{9}
 \bibitem{pglib} S. Babaeinejadsarookolaee \emph{et al.}, ``The Power Grid Library for Benchmarking AC Optimal Power Flow Algorithms,'' arXiv:1908.02788, 2019.

@@ -81,8 +81,32 @@ def test_end_to_end():
                                 for k, v in row.items()})
 
 
+def test_scale_gnn_forward():
+    """opfml/gnn2: scale-robust model forward + scale-transfer feature helpers."""
+    import numpy as np
+    from opfml.gnn import GridGraph
+    from opfml.gnn2 import build_scale_model, slack_hops, role_means, role_prior
+    try:
+        import torch  # noqa: F401
+    except Exception:
+        return  # torch optional; skip if unavailable
+    g = GridGraph("case14")
+    n = len(g.buses)
+    # positional encoding: normalised hop-distance to slack in [0, 1]
+    h = slack_hops(g)
+    assert h.shape == (n,) and float(h.min()) == 0.0 and float(h.max()) <= 1.0
+    # role prior broadcasts a per-role scalar to every bus
+    rm = {"s": 1.05, "g": 1.02, "l": 1.0}
+    assert role_prior(g, rm).shape == (n,)
+    # batched forward: [B, N, F] in, [B, N] out (weights shared across nodes/grids)
+    import torch
+    m = build_scale_model(in_feat=8, layers=4)
+    X = torch.randn(3, n, 8)
+    A = torch.tensor(g.A_phys)
+    out = m(X, A)
+    assert tuple(out.shape) == (3, n)
+
+
 if __name__ == "__main__":
-    test_grid_loads()
-    test_sampling_shapes()
-    test_end_to_end()
-    print("OK: smoke test passed.")
+    test_grid_loads(); test_sampling_shapes(); test_end_to_end(); test_scale_gnn_forward()
+    print("all smoke tests passed")

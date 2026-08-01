@@ -1,0 +1,107 @@
+{
+  "baseline": 12.57,
+  "test": "case118",
+  "train": [
+    "case14",
+    "case30",
+    "case39"
+  ],
+  "rows": {
+    "plain_gcn_L3": {
+      "mean": 39.21,
+      "std": 13.38,
+      "ensemble": 30.73,
+      "n": 5
+    },
+    "physics_gcn_L3": {
+      "mean": 40.0,
+      "std": 10.94,
+      "ensemble": 38.22,
+      "n": 5
+    },
+    "physics_gcn_L3_resid": {
+      "mean": 35.65,
+      "std": 5.68,
+      "ensemble": 33.59,
+      "n": 5
+    },
+    "dphys_L2": {
+      "mean": 37.02,
+      "std": 6.79,
+      "ensemble": 35.43,
+      "n": 3
+    },
+    "dphys_L3": {
+      "mean": 33.18,
+      "std": 8.45,
+      "ensemble": 30.94,
+      "n": 3
+    },
+    "dphys_L5": {
+      "mean": 30.33,
+      "std": 9.5,
+      "ensemble": 28.93,
+      "n": 3
+    },
+    "dphys_L8": {
+      "mean": 22.71,
+      "std": 4.72,
+      "ensemble": 22.03,
+      "n": 3
+    },
+    "dscale_L2": {
+      "mean": 17.16,
+      "std": 2.74,
+      "ensemble": 14.32,
+      "n": 3
+    },
+    "dscale_L4": {
+      "mean": 12.68,
+      "std": 0.92,
+      "ensemble": 11.34,
+      "n": 3
+    },
+    "dscale_L6": {
+      "mean": 14.05,
+      "std": 1.16,
+      "ensemble": 12.48,
+      "n": 3
+    },
+    "scalegnn_L4_resid_pe": {
+      "mean": 13.4,
+      "std": 1.24,
+      "ensemble": 10.52,
+      "n": 5
+    },
+    "scalegnn_L4_resid": {
+      "mean": 17.19,
+      "std": 3.7,
+      "ensemble": 13.4,
+      "n": 5
+    },
+    "abl_no_global": {
+      "mean": 15.98,
+      "std": 1.52,
+      "ensemble": 13.95,
+      "n": 3
+    },
+    "abl_no_multihop": {
+      "mean": 16.35,
+      "std": 2.66,
+      "ensemble": 14.88,
+      "n": 3
+    },
+    "abl_no_resid": {
+      "mean": 15.8,
+      "std": 2.18,
+      "ensemble": 12.72,
+      "n": 3
+    },
+    "abl_no_physics": {
+      "mean": 12.98,
+      "std": 1.72,
+      "ensemble": 12.1,
+      "n": 3
+    }
+  }
+}
