@@ -215,3 +215,41 @@ def prior_selection_score(train_graph, train_targets, target_graph, target_targe
     rm = role_means([(train_graph, train_targets)])
     p = role_prior(target_graph, rm)
     return float(np.mean([np.abs(p - np.asarray(y)).mean() for y in target_targets]))
+
+
+def pf_regime_proxy(grid_name, vset=1.08, n_samples=15, seed=1):
+    """OPF-free estimate of a grid's optimal-voltage regime via a power flow.
+
+    Runs an AC power flow (no OPF, no labels) over sampled loads with all
+    controllable voltages set near the upper bound ``vset``, mimicking the
+    voltage-raising an OPF performs, and returns the (mean, std) of the resulting
+    bus voltages. Regime distance built from this proxy recovers grid-selection
+    for *clustered-regime* targets (e.g. case1354, Spearman ~0.83, same picks as
+    the OPF regime) but degrades for *wide-spread* regimes (e.g. the stressed
+    case300); see paper Sec. VI-J. For a robust selector prefer
+    ``prior_selection_score`` on a handful of target OPF snapshots.
+    """
+    import warnings; warnings.filterwarnings("ignore")
+    import numpy as np
+    import pandapower as pp
+    from .grids import load_grid
+    from .sampling import sample_loads, apply_scenario
+    cfg = {"n_samples": n_samples, "load_scale_low": 0.80, "load_scale_high": 1.20,
+           "pf_scale_jitter": 0.05, "correlated": True}
+    net = load_grid(grid_name)
+    scen = sample_loads(net, cfg, np.random.default_rng(seed))
+    if len(net.gen):
+        net.gen["vm_pu"] = vset
+    if len(net.ext_grid):
+        net.ext_grid["vm_pu"] = vset
+    V = []
+    for i in range(len(scen)):
+        apply_scenario(net, scen.iloc[i])
+        try:
+            pp.runpp(net, calculate_voltage_angles=True)
+            if net.converged:
+                V.append(net.res_bus.vm_pu.values.copy())
+        except Exception:
+            continue
+    V = np.concatenate(V) if V else np.array([1.0])
+    return float(V.mean()), float(V.std())

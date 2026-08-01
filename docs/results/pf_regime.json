@@ -1,0 +1,37 @@
+{
+  "case14": {
+    "pf_mean": 1.0488,
+    "pf_std": 0.0211,
+    "n_pf": 20
+  },
+  "case30": {
+    "pf_mean": 0.9822,
+    "pf_std": 0.0117,
+    "n_pf": 20
+  },
+  "case39": {
+    "pf_mean": 1.0231,
+    "pf_std": 0.026,
+    "n_pf": 20
+  },
+  "case118": {
+    "pf_mean": 0.9856,
+    "pf_std": 0.023,
+    "n_pf": 20
+  },
+  "case_illinois200": {
+    "pf_mean": 1.0196,
+    "pf_std": 0.0163,
+    "n_pf": 20
+  },
+  "case300": {
+    "pf_mean": 0.9836,
+    "pf_std": 0.0546,
+    "n_pf": 10
+  },
+  "case1354pegase": {
+    "pf_mean": 1.041,
+    "pf_std": 0.0205,
+    "n_pf": 20
+  }
+}

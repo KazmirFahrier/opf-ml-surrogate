@@ -641,6 +641,43 @@ regime-closest grids beats picking the two scale-closest by $29\%$, same model a
 budget.}\label{fig:regime}
 \end{figure*}
 
+\subsection{Does the rule generalise? A second target and an OPF-free proxy}
+A single target invites over-fitting a story, so we repeat the single-grid study
+with case300 as the target (candidates: the 14--200-bus grids). Two things hold
+and one sharpens. Scale remains a non-predictor---its rank correlation flips
+between targets ($+0.14$ on case1354 vs $+0.70$ on case300, coincidental not
+causal). The operative quantity---a grid's \emph{prior-transfer error}, the MAE
+its role-mean prior incurs on the target---remains an excellent predictor
+($r = 0.96$ on case300); pooling all eleven grid--target pairs it predicts actual
+transfer at Pearson $0.99$ while scale sits at $0.11$ (Fig.~\ref{fig:twotarget}).
+What sharpens is the metric: the coarse voltage-moment distance
+$|\Delta\mu|+|\Delta\sigma|$ ranked case1354 perfectly but is target-dependent
+(it weakens on case300's wide-spread regime), whereas the prior-transfer error---
+the quantity our selection score already uses---is the robust, cross-target
+predictor.
+
+\emph{How cheap can the score be?} The prior-transfer score needs only a handful
+of target OPF snapshots. We asked whether even those can be avoided with a
+purely input-side proxy: a power flow with generators set near the upper voltage
+bound, mimicking the OPF's voltage-raising (no optimisation, no labels). For
+case1354 it recovers the ranking (Spearman $0.83$) and reproduces the selection---
+it picks \{case39, case118\} over \{ACTIVSg-200, case300\}, capturing the $29\%$
+gain with \emph{zero} target OPF solves. But it degrades on case300 (Spearman
+$0.30$): the wide-spread regime of a stressed grid is not well approximated by a
+fixed-setpoint power flow. So a few target OPF solves remain the reliable
+currency for grid selection; a fully OPF-free proxy is within reach for
+clustered-regime targets but open for wide-regime ones.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{fig19_twotarget.png}
+\caption{The predictor generalises across targets. (a) Actual single-grid
+transfer error vs the training-free prior-transfer score, for two targets
+(case1354, case300) and eleven grid--target pairs: a tight common line
+(Pearson $0.99$). (b) The same errors vs scale ratio---uncorrelated ($0.11$).
+Prior/regime alignment, not scale, governs which grids
+transfer.}\label{fig:twotarget}
+\end{figure}
+
 \subsection{Discussion}
 Four findings generalize. The accuracy leaderboard (XGBoost $>$ MLP $\approx$ RF
 $>$ linear) is stable across grid size, but the best deployable model depends on

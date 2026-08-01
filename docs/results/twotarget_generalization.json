@@ -1,0 +1,122 @@
+{
+  "to1354": {
+    "case14": {
+      "grid": "case14",
+      "bus": 14,
+      "scale_ratio": 96.7,
+      "prior_base": 28.39,
+      "mean": 28.74,
+      "std": 2.89,
+      "ensemble": 27.12,
+      "n": 3
+    },
+    "case30": {
+      "grid": "case30",
+      "bus": 30,
+      "scale_ratio": 45.1,
+      "prior_base": 68.04,
+      "mean": 70.7,
+      "std": 2.49,
+      "ensemble": 70.56,
+      "n": 3
+    },
+    "case39": {
+      "grid": "case39",
+      "bus": 39,
+      "scale_ratio": 34.7,
+      "prior_base": 18.01,
+      "mean": 20.57,
+      "std": 0.36,
+      "ensemble": 18.9,
+      "n": 3
+    },
+    "case118": {
+      "grid": "case118",
+      "bus": 118,
+      "scale_ratio": 11.5,
+      "prior_base": 19.19,
+      "mean": 18.68,
+      "std": 0.27,
+      "ensemble": 18.25,
+      "n": 3
+    },
+    "case_illinois200": {
+      "grid": "case_illinois200",
+      "bus": 200,
+      "scale_ratio": 6.8,
+      "prior_base": 21.93,
+      "mean": 23.71,
+      "std": 1.18,
+      "ensemble": 22.33,
+      "n": 3
+    },
+    "case300": {
+      "grid": "case300",
+      "bus": 300,
+      "scale_ratio": 4.5,
+      "prior_base": 31.8,
+      "mean": 33.98,
+      "std": 0.49,
+      "ensemble": 33.73,
+      "n": 3
+    }
+  },
+  "to300": {
+    "case14": {
+      "grid": "case14",
+      "bus": 14,
+      "scale_ratio": 21.4,
+      "prior_base": 26.75,
+      "mean": 34.14,
+      "std": 2.26,
+      "ensemble": 32.6,
+      "n": 3
+    },
+    "case30": {
+      "grid": "case30",
+      "bus": 30,
+      "scale_ratio": 10.0,
+      "prior_base": 45.39,
+      "mean": 50.17,
+      "std": 0.28,
+      "ensemble": 49.95,
+      "n": 3
+    },
+    "case39": {
+      "grid": "case39",
+      "bus": 39,
+      "scale_ratio": 7.7,
+      "prior_base": 33.38,
+      "mean": 36.96,
+      "std": 1.42,
+      "ensemble": 35.59,
+      "n": 3
+    },
+    "case118": {
+      "grid": "case118",
+      "bus": 118,
+      "scale_ratio": 2.5,
+      "prior_base": 30.36,
+      "mean": 30.83,
+      "std": 1.6,
+      "ensemble": 30.36,
+      "n": 3
+    },
+    "case_illinois200": {
+      "grid": "case_illinois200",
+      "bus": 200,
+      "scale_ratio": 1.5,
+      "prior_base": 27.07,
+      "mean": 28.67,
+      "std": 0.03,
+      "ensemble": 27.6,
+      "n": 3
+    }
+  },
+  "combined": {
+    "prior_pearson": 0.9911173042413242,
+    "prior_spearman": 0.9272727272727275,
+    "scale_pearson": 0.1105376732200815,
+    "scale_spearman": -0.02727272727272728
+  }
+}
