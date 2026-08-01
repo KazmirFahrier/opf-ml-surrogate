@@ -1,0 +1,32 @@
+{
+  "note": "out-of-scale transfer across three targets (scale-robust GNN ensemble vs role-mean baseline)",
+  "targets": [
+    {
+      "grid": "case118",
+      "buses": 118,
+      "train_ceiling": 39,
+      "ratio": 3.0,
+      "band": "0.94-1.06",
+      "baseline": 12.6,
+      "model_ens": 10.5
+    },
+    {
+      "grid": "case300",
+      "buses": 300,
+      "train_ceiling": 200,
+      "ratio": 1.5,
+      "band": "0.90-1.10",
+      "baseline": 26.7,
+      "model_ens": 26.1
+    },
+    {
+      "grid": "case1354pegase",
+      "buses": 1354,
+      "train_ceiling": 200,
+      "ratio": 6.8,
+      "band": "0.90-1.10",
+      "baseline": 23.0,
+      "model_ens": 22.5
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+{"key": "P1", "train": ["case14", "case30", "case39", "case118", "case_illinois200"], "max_bus": 200, "test": "case1354pegase", "test_bus": 1354, "ratio": 6.8, "baseline": 23.05, "mean": 23.73, "std": 2.32, "ensemble": 22.51, "n": 5}
+{"key": "P2", "train": ["case14", "case30", "case39", "case118", "case_illinois200", "case300"], "max_bus": 300, "test": "case1354pegase", "test_bus": 1354, "ratio": 4.5, "baseline": 26.62, "mean": 26.51, "std": 2.88, "ensemble": 25.44, "n": 5}

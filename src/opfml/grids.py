@@ -23,6 +23,7 @@ _GRID_FACTORIES = {
     "case145": nw.case145,               # 145-bus (intermediate out-of-scale training grid)
     "case_illinois200": nw.case_illinois200,  # ACTIVSg 200-bus (near-case300 training grid)
     "case300": nw.case300,               # IEEE 300-bus (large out-of-scale test target)
+    "case1354pegase": nw.case1354pegase, # PEGASE 1354-bus (PEGASE-scale test target)
 }
 
 # Grids whose shipped limits leave AC-OPF infeasible at nominal load. A modestly
@@ -35,6 +36,7 @@ _LIMIT_RELAXATIONS = {
     "case300":          {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": 150.0},
     "case145":          {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None},
     "case_illinois200": {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
+    "case1354pegase":   {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
 }
 
 

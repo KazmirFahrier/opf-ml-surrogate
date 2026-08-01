@@ -87,6 +87,8 @@ A GNN (`src/opfml/gnn.py`) predicts *per-bus* voltage from load + dispatch + the
 
 Reproduce the crossing by varying `--train`: `python scripts/11_edge_scale.py --test case300 --train case14 case30 case39 case118 case_illinois200 --data data/{grid}_wb.parquet`.
 
+**PEGASE scale — it beats the baseline out to 1354 buses.** The largest jump: train only on grids ≤200 buses and test zero-shot on the **1354-bus PEGASE grid** (6.8× out-of-scale). The scale-robust GNN still beats the role-mean baseline (ensemble **22.5 vs 23.0 mV-pu**). Across three targets spanning 118 → 300 → 1354 buses the method **meets or beats the baseline at every scale tested** (−17% / −2% / −2%). Honest caveat: margins narrow to ~2% at extreme scale, and adding a 300-bus training grid *didn't* help the 1354 target (it shifted the prior) — which training grids help depends on regime alignment, not raw scale.
+
 ### Learning the secure dispatch (the capstone)
 
 Can a fast surrogate *learn* the secure dispatch? Train one XGBoost on SC-DCOPF labels and one on base AC-OPF labels, then compare AC N-1 thermal security on the case39 test set:
