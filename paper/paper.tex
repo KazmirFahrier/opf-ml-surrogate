@@ -1,0 +1,338 @@
+%% Learning Fast Surrogates for AC Optimal Power Flow
+%% Compile:  pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
+%% (uses only graphicx + IEEEtran; references are inline, no .bib required)
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Learning Fast Surrogates for AC Optimal Power Flow:\\
+A Physics-Grounded Benchmark of Four Model Families on Standard Grids}
+
+\author{\IEEEauthorblockN{Kazmir Fahrier}
+\IEEEauthorblockA{\texttt{github.com/KazmirFahrier} \quad \texttt{linkedin.com/in/kazmir-fahrier}}}
+
+\maketitle
+
+\begin{abstract}
+AC Optimal Power Flow (AC-OPF) is the non-convex optimization at the heart of
+power-system operations, solved thousands of times per day yet costly at each
+call. Machine-learning surrogates that map demand to optimal dispatch promise
+large speed-ups, but their value hinges on whether predictions are physically
+feasible, not merely accurate in a regression sense. We present a compact,
+fully reproducible, 100\%-Python benchmark that trains four surrogate
+families---linear regression, random forest, gradient boosting (XGBoost), and a
+PyTorch multilayer perceptron (MLP)---to predict generator setpoints for AC-OPF
+on the IEEE 14-, 30-, and 118-bus systems. Ground-truth optima are generated
+with pandapower/PYPOWER; every prediction is passed through an AC power-flow
+reconstruction and scored on optimality gap, constraint-violation rate, and a
+warm-started feasibility-restoration step, in addition to wall-clock speed-up.
+Across 2{,}100 solved snapshots, all surrogates achieve mean optimality gaps
+below 0.03\% with speed-ups of two to five orders of magnitude. Gradient
+boosting is the most accurate on every grid, while the MLP offers the best
+accuracy-per-unit-speed at scale. Crucially, we find that lower regression
+error does not guarantee fewer violations, and that a $\sim$0.1\,s
+warm-started OPF restores feasibility at essentially zero optimality
+loss---evidence that physics-grounded evaluation and a lightweight restoration
+layer are the practical keys to deploying OPF surrogates.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AC optimal power flow, machine learning, surrogate models, power systems,
+feasibility, benchmarking, pandapower.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Power-system operators repeatedly solve the AC Optimal Power Flow (AC-OPF)
+problem to dispatch generation at minimum cost while respecting the nonlinear
+AC power-flow equations and a large set of operating limits. Because AC-OPF is
+non-convex and must be re-solved as demand and renewable output vary, fast
+approximations have become an active research direction. The dominant idea is
+to learn a mapping from operating conditions---typically the demand at each
+bus---to the optimal decision, so a trained model can return a near-optimal
+dispatch in a single forward pass.
+
+A recurring lesson from this literature is that accuracy in the space of
+decision variables is necessary but not sufficient: a prediction with small
+mean error can still violate voltage or thermal limits, rendering it unusable
+without correction. We therefore treat feasibility as a first-class evaluation
+axis. Our contribution is not a new architecture but a clear, honest, and fully
+reproducible benchmark that answers a practical question: across model families
+of very different capacity and cost, how do accuracy, feasibility, and speed
+actually trade off on standard grids when every prediction is judged by real AC
+physics?
+
+We make three contributions. (1)~A physics-grounded evaluation pipeline that
+reconstructs each prediction with an AC power flow and scores optimality gap,
+constraint violations, and a warm-started feasibility-restoration step. (2)~A
+head-to-head benchmark of four surrogate families on the IEEE 14-, 30-, and
+118-bus systems, using identical data, splits, and protocol. (3)~An open,
+four-command Python implementation (pandapower + scikit-learn + XGBoost +
+PyTorch) that reproduces every number and figure in this paper.
+
+\section{Related Work}
+Benchmarking AC-OPF algorithms was standardized by the Power Grid Library
+(PGLib-OPF)~\cite{pglib}, which curates test networks and a reference problem
+formulation. Because PGLib provides a single snapshot per grid, learning-based
+studies augment it by sampling around the nominal operating point;
+OPF-Learn~\cite{opflearn} formalizes efficient, representative dataset
+creation. On the modeling side, DeepOPF~\cite{deepopf} trains a network to
+predict dispatch and restores feasibility in post-processing;
+DeepOPF-V~\cite{deepopfv} predicts bus voltages and recovers the remaining
+state via power flow. Sensitivity-informed networks~\cite{sensitivity} exploit
+OPF sensitivities, while Fioretto et al.~\cite{fioretto} embed constraints via
+Lagrangian duality, and CANOS~\cite{canos} scales to graph networks robust to
+$N{-}1$ contingencies. Relative to these, we deliberately hold architecture
+novelty constant and instead quantify how classical baselines and a standard
+MLP compare under one physics-grounded protocol.
+
+\section{Problem Formulation}
+Consider a network with buses $i$, generators $g$, and admittance matrices with
+conductance $G$ and susceptance $B$. Let $V_i$ denote voltage magnitude,
+$\theta_{ij}=\theta_i-\theta_j$ the angle difference, and $P_g/Q_g$ and
+$P_d/Q_d$ the generated and demanded power. AC-OPF minimizes total generation
+cost
+\begin{equation}
+\min \; \sum_g c_{2g}P_g^2 + c_{1g}P_g + c_{0g}
+\end{equation}
+subject to the active and reactive power-balance equations at every bus,
+\begin{align}
+P_{g,i}-P_{d,i} &= V_i\sum_j V_j\big(G_{ij}\cos\theta_{ij}+B_{ij}\sin\theta_{ij}\big),\\
+Q_{g,i}-Q_{d,i} &= V_i\sum_j V_j\big(G_{ij}\sin\theta_{ij}-B_{ij}\cos\theta_{ij}\big),
+\end{align}
+and to the operating limits
+\begin{equation}
+V_i^{\min}\!\le V_i \le V_i^{\max},\;
+P_g^{\min}\!\le P_g \le P_g^{\max},\;
+|S_{ij}|\le S_{ij}^{\max}.
+\end{equation}
+The equality constraints are nonlinear, making the feasible set non-convex. A
+surrogate learns the map from demand $(P_d,Q_d)$ to the optimal control
+variables; because a data-driven model cannot guarantee the equalities, we
+re-impose them exactly with a power-flow solve before evaluation
+(Section~\ref{sec:method}-D).
+
+\section{Methodology}\label{sec:method}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_pipeline.png}
+\caption{The five-stage pipeline: demand scenarios are solved by AC-OPF to
+create labels; a surrogate predicts the dispatch; a physics layer reconstructs
+and, if needed, restores a feasible operating point; metrics are computed on
+that physical point.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Dataset generation}
+For each grid we perturb the nominal load vector to sweep a realistic operating
+envelope. A global system load level is drawn (uniform in a band around
+nominal), then per-bus multiplicative jitter is applied, and reactive load
+receives an additional jitter so the power factor varies. Each sampled demand
+is solved to AC-OPF optimality with pandapower's PYPOWER interior-point solver,
+warm-started from a power-flow solution for reliable convergence;
+non-convergent samples are discarded.
+
+\subsection{Prediction target}
+The surrogate predicts the classical control variables: active power $P_g$ for
+each generator and the voltage setpoint $V_g$ at each generator bus. An AC power
+flow then determines the remaining state, so the prediction fully specifies an
+operating point.
+
+\subsection{Surrogate models}
+Four families share one interface and one protocol. Linear regression is a
+fast, interpretable lower bound. Random forest is a strong, tuning-light
+nonlinear baseline. Gradient boosting (XGBoost) is the standard tabular
+learner, wrapped per output. The PyTorch MLP has three hidden layers
+(256--256--128) with ReLU, dropout, Adam, and early stopping. Inputs and
+targets are standardized on training-split statistics only, eliminating
+leakage.
+
+\subsection{Physics layer and feasibility restoration}
+A prediction is written into the grid as generator setpoints; an AC power flow
+yields a physically exact state, which we score against voltage, thermal, and
+generation limits. When any limit is violated, an optional restoration step
+warm-starts the OPF from the predicted point and reports the restored cost and
+time. The optimality gap is computed from the reconstructed point's cost, so a
+surrogate is never credited for a physically impossible dispatch.
+
+\subsection{Metrics}
+We report setpoint MAE (MW); mean and 95th-percentile optimality gap, defined
+as $100\,(\text{cost}_{\text{ML}}-\text{cost}_{\text{OPF}})/\text{cost}_{\text{OPF}}$
+on the reconstructed point; the violation rate; the worst-case thermal
+overload; the mean restoration time; and the speed-up (solver time divided by
+inference time).
+
+\section{Experimental Setup}
+We use three IEEE systems of increasing size (Table~\ref{tab:grids}). Each
+dataset is split 70/15/15 with a fixed seed; all randomness is seeded.
+Hyperparameters are fixed across grids except that XGBoost is trimmed on
+case118 (150 vs.\ 500 trees, depth 4 vs.\ 6) because it fits one regressor per
+output and case118 has 106 outputs.
+
+\begin{table}[t]
+\centering
+\caption{Benchmark grids and generated datasets.}
+\label{tab:grids}
+\begin{tabular}{lrrrrrr}
+\toprule
+Grid & Buses & Gen. & Loads & Inputs & Outputs & Samples\\
+\midrule
+case14  & 14  & 5  & 11 & 22  & 8   & 1000\\
+case30  & 30  & 6  & 20 & 40  & 10  & 600\\
+case118 & 118 & 54 & 99 & 198 & 106 & 500\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+\subsection{Accuracy}
+Table~\ref{tab:acc} and Fig.~\ref{fig:acc} report accuracy. All surrogates
+track the optimal dispatch closely: XGBoost reaches a 0.18\,MW setpoint MAE on
+case14, and even the linear baseline stays under 2\,MW on every grid. XGBoost
+is most accurate on all three systems, followed by the MLP and random forest,
+with linear regression weakest. Accuracy is stable as the grid grows.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_accuracy.png}
+\caption{Generator-setpoint MAE by grid and model.}
+\label{fig:acc}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Accuracy and optimality on the held-out test set (physics-scored).}
+\label{tab:acc}
+\begin{tabular}{llrrr}
+\toprule
+Grid & Model & MAE $P_g$ (MW) & Mean gap (\%) & P95 gap (\%)\\
+\midrule
+case14  & Linear        & 0.768 & 0.0026 & 0.0081\\
+        & Random Forest & 0.294 & 0.0018 & 0.0063\\
+        & XGBoost       & \textbf{0.185} & \textbf{0.0005} & 0.0021\\
+        & MLP           & 0.299 & 0.0011 & 0.0039\\
+\midrule
+case30  & Linear        & 1.960 & $-0.073$ & 0.437\\
+        & Random Forest & 0.412 & $-0.057$ & 0.138\\
+        & XGBoost       & 0.393 & $-0.061$ & 0.081\\
+        & MLP           & 0.503 & $-0.052$ & 0.236\\
+\midrule
+case118 & Linear        & 1.218 & 0.0118 & 0.0592\\
+        & Random Forest & 0.434 & 0.0104 & 0.0423\\
+        & XGBoost       & 0.392 & 0.0053 & 0.0200\\
+        & MLP           & 0.455 & 0.0254 & 0.0806\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Optimality and feasibility}
+Mean optimality gaps are tiny throughout---below 0.03\% on case14 and case118
+and within $\pm 0.08\%$ on case30. The negative mean gaps on case30 are
+informative: when a predicted dispatch marginally oversteps a limit, its cost
+on the reconstructed (infeasible) point can fall below the true feasible
+optimum, producing a spurious negative gap---precisely why feasibility must be
+measured directly (Fig.~\ref{fig:viol}). Table~\ref{tab:feas} shows that on
+case14 no model violates any limit and on case118 only the linear model does
+(4\%). case30 is the stress test: 26--53\% of predictions violate a limit. A
+striking observation is that \emph{lower regression error does not imply better
+feasibility}: on case30 the MLP and random forest have lower MAE than the
+linear model yet violate more often (53\% and 44\% vs.\ 26\%).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_violation_rate.png}
+\caption{Constraint-violation rate before restoration.}
+\label{fig:viol}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Feasibility and speed. ``Restore'' runs only on violating cases;
+restored dispatches were feasible at $\approx 0\%$ optimality loss.}
+\label{tab:feas}
+\begin{tabular}{llrrrr}
+\toprule
+Grid & Model & Viol.\ (\%) & Therm.\ (\%) & Rest.\ (s) & Speed-up ($\times$)\\
+\midrule
+case14  & Linear        & 0    & 0    & --    & 160{,}616\\
+        & Random Forest & 0    & 0    & --    & 755\\
+        & XGBoost       & 0    & 0    & --    & 6{,}619\\
+        & MLP           & 0    & 0    & --    & 31{,}523\\
+\midrule
+case30  & Linear        & 25.6 & 1.37 & 0.111 & 56{,}692\\
+        & Random Forest & 44.4 & 1.40 & 0.107 & 266\\
+        & XGBoost       & 36.7 & 2.25 & 0.104 & 1{,}437\\
+        & MLP           & 53.3 & 3.73 & 0.103 & 16{,}416\\
+\midrule
+case118 & Linear        & 4.0  & 0    & 0.189 & 49{,}885\\
+        & Random Forest & 0    & 0    & --    & 439\\
+        & XGBoost       & 0    & 0    & --    & 155\\
+        & MLP           & 0    & 0    & --    & 28{,}290\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+When invoked, restoration is cheap and effective: a warm-started OPF converges
+in $\sim$0.1\,s on case30 and 0.19\,s on case118 and returns a feasible point
+at essentially zero optimality loss.
+
+\subsection{Speed}
+Speed-ups span two to five orders of magnitude (Fig.~\ref{fig:pareto}). Linear
+regression and the MLP infer in microseconds ($10^4$--$10^5\times$), whereas the
+tree ensembles are slower at inference ($10^2$--$10^3\times$). This makes the
+MLP the most attractive option at scale: on case118 it matches gradient
+boosting to within 0.06\,MW MAE while inferring $\sim$180$\times$ faster.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig5_speed_accuracy.png}
+\caption{Speed/accuracy trade-off across all twelve configurations; down and to
+the right is better.}
+\label{fig:pareto}
+\end{figure}
+
+\subsection{Discussion}
+Three findings generalize beyond these grids. First, near-optimal dispatch is
+learnable from modest data. Second, the accuracy leaderboard (XGBoost $>$ MLP
+$\approx$ RF $>$ linear) is stable across grid size, but the best deployable
+model depends on the latency budget. Third, feasibility is the real bottleneck,
+only weakly correlated with regression accuracy, and cheaply resolved by a
+restoration layer.
+
+\section{Limitations}
+Dataset sizes (500--1000 samples) are smaller than the 10k-sample datasets
+common in the literature, so absolute rates are indicative; the qualitative
+conclusions are robust across three grids. Speed-ups use the PYPOWER solver
+(convenient, not the fastest) and small test sets, so the orders of magnitude
+are directionally reliable rather than precise. We evaluate the base AC-OPF
+without contingencies. case57 was excluded because PYPOWER's OPF fails to
+converge on it even at the nominal point.
+
+\section{Conclusion and Future Work}
+We presented a reproducible, physics-grounded benchmark of four surrogate
+families for AC-OPF on the IEEE 14-, 30-, and 118-bus systems. All models learn
+near-optimal dispatch ($<0.03\%$ mean gap) with two-to-five orders of magnitude
+speed-up; gradient boosting is most accurate, the MLP is best per unit of
+latency at scale, and feasibility---not accuracy---is the operative constraint,
+cheaply resolved by a warm-started restoration. Extensions include 10k-sample
+datasets, larger systems, $N{-}1$ security-constrained OPF, graph neural
+networks, and feasibility-aware training. The full pipeline is released to
+support these directions.
+
+\begin{thebibliography}{9}
+\bibitem{pglib} S. Babaeinejadsarookolaee \emph{et al.}, ``The Power Grid Library for Benchmarking AC Optimal Power Flow Algorithms,'' arXiv:1908.02788, 2019.
+\bibitem{opflearn} T. Joswig-Jones, K. Baker, and A. S. Zamzam, ``OPF-Learn: An Open-Source Framework for Creating Representative AC Optimal Power Flow Datasets,'' arXiv:2111.01228, 2021.
+\bibitem{deepopf} X. Pan, T. Zhao, M. Chen, and S. Zhang, ``DeepOPF: A Feasibility-Optimized Deep Neural Network Approach for AC Optimal Power Flow Problems,'' arXiv:2007.01002, 2020.
+\bibitem{deepopfv} W. Huang, X. Pan, M. Chen, and S. H. Low, ``DeepOPF-V: Solving AC-OPF Problems Efficiently,'' IEEE Trans. Power Systems, 2022.
+\bibitem{sensitivity} M. K. Singh, V. Kekatos, and G. B. Giannakis, ``Learning to Solve the AC-OPF using Sensitivity-Informed Deep Neural Networks,'' arXiv:2103.14779, 2021.
+\bibitem{fioretto} F. Fioretto, T. W. K. Mak, and P. Van Hentenryck, ``Predicting AC Optimal Power Flows: Combining Deep Learning and Lagrangian Dual Methods,'' AAAI, 2020.
+\bibitem{canos} L. Piloto \emph{et al.}, ``CANOS: A Fast and Scalable Neural AC-OPF Solver Robust to $N{-}1$ Perturbations,'' arXiv:2403.17660, 2024.
+\bibitem{pandapower} L. Thurner \emph{et al.}, ``pandapower---An Open-Source Python Tool for Convenient Modeling, Analysis, and Optimization of Electric Power Systems,'' IEEE Trans. Power Systems, 33(6), 2018.
+\bibitem{matpower} R. D. Zimmerman, C. E. Murillo-S\'anchez, and R. J. Thomas, ``MATPOWER/PYPOWER,'' IEEE Trans. Power Systems, 26(1), 2011.
+\end{thebibliography}
+
+\end{document}

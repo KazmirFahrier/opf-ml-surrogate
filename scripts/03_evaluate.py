@@ -41,7 +41,9 @@ def main():
     for b in bundles:
         bundle = load_bundle(b)
         print(f"[eval] {bundle['name']} ...")
-        rows.append(evaluate_bundle(bundle, split, cfg, max_physics=args.max_physics))
+        row = evaluate_bundle(bundle, split, cfg, max_physics=args.max_physics)
+        row["grid"] = cfg["grid"]          # tag for cross-grid paper figures
+        rows.append(row)
 
     table = results_table(rows)
     out = Path(cfg["paths"]["results_dir"]) / f"{cfg['grid']}_{cfg['target']}_results.csv"

@@ -61,10 +61,12 @@ def make_xgboost(cfg) -> SklearnModel:
         subsample=0.9,
         colsample_bytree=0.9,
         tree_method="hist",
+        n_jobs=1,
         random_state=cfg["split"]["seed"],
     )
-    # MultiOutputRegressor keeps this robust across xgboost versions.
-    return SklearnModel(MultiOutputRegressor(base))
+    # MultiOutputRegressor fits one regressor per target; parallelise across
+    # targets (important on large grids with 100+ generator setpoints).
+    return SklearnModel(MultiOutputRegressor(base, n_jobs=-1))
 
 
 # --------------------------------------------------------------------------- #

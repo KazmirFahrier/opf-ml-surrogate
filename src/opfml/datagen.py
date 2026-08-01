@@ -29,15 +29,24 @@ warnings.filterwarnings("ignore")  # pandapower/PYPOWER are chatty on edge cases
 
 
 def _solve_one(net) -> dict | None:
-    """Run AC-OPF on the current net state; return a flat result dict or None."""
-    t0 = time.perf_counter()
-    try:
-        pp.runopp(net, calculate_voltage_angles=True, init="flat")
-    except Exception:
-        return None
-    dt = time.perf_counter() - t0
+    """Run AC-OPF on the current net state; return a flat result dict or None.
 
-    if not net.OPF_converged:
+    Warm-starting the OPF from a power-flow solution (``init="pf"``) converges
+    far more reliably on medium/large systems than a flat start, so we try that
+    first and fall back to a flat start only if needed.
+    """
+    t0 = time.perf_counter()
+    solved = False
+    for init in ("pf", "flat"):
+        try:
+            pp.runopp(net, calculate_voltage_angles=True, init=init)
+            if net.OPF_converged:
+                solved = True
+                break
+        except Exception:
+            continue
+    dt = time.perf_counter() - t0
+    if not solved:
         return None
 
     row: dict[str, float] = {}
