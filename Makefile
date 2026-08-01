@@ -1,7 +1,7 @@
 # Convenience targets. Override the grid, e.g.  make all GRID=case30
 GRID ?= case14
 
-.PHONY: install data train eval figures all test clean
+.PHONY: install data train eval figures all test clean transfer transfer-quick
 
 install:
 	pip install -r requirements.txt
@@ -19,6 +19,14 @@ figures:
 	python scripts/04_make_figures.py --grid $(GRID)
 
 all: data train eval figures
+
+# Out-of-scale transfer / source-selection study (the TMLR paper). CPU-only.
+# Full run ~1-3 h on a laptop; generates wide-band OPF data on first run.
+transfer:
+	python scripts/12_source_selection.py --seeds 5 --n-train 180 --epochs 150
+
+transfer-quick:
+	python scripts/12_source_selection.py --quick
 
 test:
 	python tests/test_smoke.py
