@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# === FIXED v25: per-grid relaxation policy; verify with:  grep _LIMIT_RELAXATIONS scripts/12_source_selection.py  (expect 3) ===
 """Step 12 -- source-grid selection for out-of-scale transfer (regime vs scale).
 
 Self-contained, CPU-only reproduction of the transfer/regime/selection study in
