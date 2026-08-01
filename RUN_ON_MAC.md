@@ -42,6 +42,13 @@ Want a fast sanity version first (a few minutes)?
 make transfer-quick
 ```
 
+**If a previous run left a partial `data_wideband/` cache** (e.g. a tiny
+`case300.csv`), delete it first so the corrected feasibility policy regenerates
+cleanly:
+```bash
+rm -rf data_wideband
+```
+
 Subset it (fewer grids/targets/seeds) if you want it faster:
 ```bash
 python scripts/12_source_selection.py --grids case14 case30 case39 case118 case_illinois200 \

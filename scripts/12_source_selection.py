@@ -40,27 +40,35 @@ TARGETS = ["case118", "case_illinois200", "case300", "case1354pegase"]
 
 
 def _prep_net(grid):
-    net = load_grid(grid)
+    """Apply a common wide voltage band, but keep each grid's *registered*
+    per-grid thermal/reactive relaxation. No single thermal policy converges for
+    every grid: case300 needs a 150% cap, while the PEGASE grids (89/1354) need it
+    removed. ``load_grid`` already encodes the per-grid tuned policy that
+    converges (opfml/grids._LIMIT_RELAXATIONS); we only force the band uniformly,
+    and give the small, unregistered grids the same 150% cap used to build their
+    wide-band study data (Appendix C sensitivity: regime is policy-insensitive)."""
+    from opfml.grids import _LIMIT_RELAXATIONS
+    net = load_grid(grid)                       # registered per-grid relaxation
     net.bus["min_vm_pu"], net.bus["max_vm_pu"] = BAND
-    net.line["max_loading_percent"] = 1e5
-    if len(net.trafo):
-        net.trafo["max_loading_percent"] = 1e5
-    for tb in (net.gen, net.ext_grid):
-        if len(tb):
-            tb["max_q_mvar"] = 1e5
-            tb["min_q_mvar"] = -1e5
+    if grid not in _LIMIT_RELAXATIONS:          # small grids: default wide-band study policy
+        net.line["max_loading_percent"] = 150.0
+        if len(net.trafo):
+            net.trafo["max_loading_percent"] = 150.0
     return net
 
 
 def generate(grid, n, seed=0):
-    """Solve AC-OPF for n load scenarios under the uniform policy; return targets."""
+    """Solve AC-OPF until ``n`` scenarios converge (capped at 3n attempts), so
+    grids with imperfect convergence still yield a full dataset."""
     import pandapower as pp
     net = _prep_net(grid)
-    cfg = {"n_samples": n, "load_scale_low": 0.80, "load_scale_high": 1.20,
+    cfg = {"n_samples": 3 * n, "load_scale_low": 0.80, "load_scale_high": 1.20,
            "pf_scale_jitter": 0.05, "correlated": True}
     scen = sample_loads(net, cfg, np.random.default_rng(seed))
     rows = []
     for i in range(len(scen)):
+        if len(rows) >= n:
+            break
         apply_scenario(net, scen.iloc[i])
         ok = False
         for init in ("pf", "flat"):
