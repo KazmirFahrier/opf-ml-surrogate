@@ -1,0 +1,62 @@
+# =====================================================================
+# Configuration for the OPF-ML surrogate experiments.
+# Every script reads this file; override any field on the CLI, e.g.
+#   python scripts/01_generate_data.py --grid case118 --n_samples 20000
+# =====================================================================
+
+# ----- Grid / problem -------------------------------------------------
+grid: case14          # one of: case9, case14, case30, case57, case118
+                       # (resolved via pandapower.networks; see src/opfml/grids.py)
+
+# ----- Dataset generation --------------------------------------------
+data:
+  n_samples: 5000       # number of OPF snapshots to solve
+  load_scale_low: 0.80  # per-load uniform scaling lower bound
+  load_scale_high: 1.20 # per-load uniform scaling upper bound
+  pf_scale_jitter: 0.05 # random +/- jitter on power factor (reactive load)
+  correlated: true      # draw a global load level, then per-bus jitter
+  seed: 42
+  raw_path: data/{grid}_raw.parquet
+
+# ----- Train / test split --------------------------------------------
+split:
+  test_size: 0.15
+  val_size: 0.15
+  seed: 42
+
+# ----- Targets --------------------------------------------------------
+# What the surrogate predicts. "gen_setpoints" = Pg of non-slack gens
+# plus voltage setpoints Vg at all gen buses (the classic control vars).
+target: gen_setpoints   # gen_setpoints | bus_voltages
+
+# ----- Models ---------------------------------------------------------
+models:
+  run: [linear, random_forest, xgboost, mlp]   # which baselines to train
+  mlp:
+    hidden: [256, 256, 128]
+    dropout: 0.05
+    lr: 0.001
+    weight_decay: 0.00001
+    batch_size: 256
+    epochs: 200
+    patience: 25          # early-stopping patience (epochs)
+    physics_weight: 0.0    # >0 enables a soft power-balance penalty
+  random_forest:
+    n_estimators: 300
+    max_depth: null
+  xgboost:
+    n_estimators: 600
+    max_depth: 6
+    learning_rate: 0.05
+
+# ----- Evaluation -----------------------------------------------------
+eval:
+  restore_feasibility: true   # warm-start OPF from the prediction
+  n_timing_runs: 200          # samples used to benchmark inference vs solver
+
+# ----- Output paths ---------------------------------------------------
+paths:
+  data_dir: data
+  models_dir: artifacts/models
+  results_dir: artifacts/results
+  figures_dir: artifacts/figures
