@@ -48,6 +48,17 @@ On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+
 
 **AC voltage security** (`src/opfml/acsecurity.py`) handles the complementary nonlinear half. Measuring *full* AC N-1 (thermal **and** voltage) shows case118's insecurity is entirely voltage-driven; a corrective reactive re-dispatch (freeze active power, re-optimise voltage/Q per contingency) closes it **91% → 100%**. Thermal security (SC-DCOPF) and voltage security (corrective reactive control) are the two complementary halves of AC N-1.
 
+**Consolidated security ladder** (robust over *n* operating points, each screening every non-islanding contingency):
+
+| Grid | Security lever | AC N-1 secure | n |
+|------|----------------|--------------:|--:|
+| case39 | base AC-OPF (thermal) | 57% | 24 |
+| case39 | preventive SC-DCOPF | 88% | 19 |
+| case39 | **corrective SC-DCOPF** | **100%** | 15 |
+| case118 | base AC-OPF (full) | 91% | 12 |
+| case118 | **+ corrective voltage** | **100%** | 12 |
+| case30 | any redispatch | *unsecurable* | — |
+
 ### Learning the secure dispatch (the capstone)
 
 Can a fast surrogate *learn* the secure dispatch? Train one XGBoost on SC-DCOPF labels and one on base AC-OPF labels, then compare AC N-1 thermal security on the case39 test set:

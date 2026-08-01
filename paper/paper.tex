@@ -320,9 +320,10 @@ OPF: 58\%$\rightarrow$90\% N-1 thermal security on the flexible 39-bus grid
 re-adjusted after each outage within generator ramp limits, which keeps the
 problem a single QP (base dispatch, per-contingency corrections, ramp bounds).
 On case39 corrective control drives the DC N-1 violation to zero and lifts AC N-1
-thermal security from the preventive 90\% to \textbf{100\%}
-(Fig.~\ref{fig:corr}); on case30 even unlimited ramp leaves the violation
-unchanged, cleanly certifying the grid as unsecurable by any redispatch.
+thermal security from the preventive 88\% to \textbf{100\%}
+(Fig.~\ref{fig:corr}, robust over 15--24 samples); on case30 even unlimited ramp
+leaves the violation unchanged, cleanly certifying the grid as unsecurable by any
+redispatch.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.78\columnwidth]{fig11_corrective.png}
@@ -349,6 +350,25 @@ security (reactive control) are the two complementary halves of AC N-1.
 \caption{Corrective voltage control closes the voltage half of AC N-1: case118
 (voltage-driven) reaches 100\%; case39's residual is thermal.}\label{fig:volt}
 \end{figure}
+
+\begin{table}[t]\centering
+\caption{Consolidated AC N-1 security ladder (robust over $n$ samples).}
+\label{tab:ladder}
+\begin{tabular}{llrr}
+\toprule
+Grid & Security lever & AC N-1 secure & $n$\\
+\midrule
+case39  & base AC-OPF (thermal)   & 57\%  & 24\\
+        & preventive SC-DCOPF     & 88\%  & 19\\
+        & corrective SC-DCOPF     & \textbf{100\%} & 15\\
+\midrule
+case118 & base AC-OPF (full)      & 91\%  & 12\\
+        & + corrective voltage    & \textbf{100\%} & 12\\
+\midrule
+case30  & any redispatch          & unsecurable & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Learning the secure dispatch}
 The SC-DCOPF closes the loop with our thesis: a fast surrogate can learn the
