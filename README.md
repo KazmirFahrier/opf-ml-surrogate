@@ -25,14 +25,16 @@ Four models on four grids, every prediction scored through a real AC power flow.
 
 (MAE in MW isn't comparable across grids — New England generators are hundreds of MW; the optimality gap is the fair cross-grid metric. Full numbers: [`docs/results/ALL_results.csv`](docs/results/ALL_results.csv).)
 
-**Feasibility, speed & N-1 security:**
+**Feasibility, speed & N-1 security** (N-1 = fraction of *non-islanding* single-line outages survived):
 
-| Grid | Violation rate | Speed-up | N-1 secure (best ML vs OPF) |
-|------|---------------:|---------:|:----------------------------|
-| case14 | 0 % | 10³–10⁶× | 100% vs 100% |
-| case30 | 33–53 % | 10³–10⁶× | **33% vs 16%** (ML more secure) |
-| case39 | 51–61 % | 10³–10⁶× | 27% vs 25% |
-| case118 | 0 % | 10³–10⁶× | 56% vs 65% |
+| Grid | Violation rate | Speed-up | N-1 secure: best ML vs OPF | Islanding |
+|------|---------------:|---------:|:---------------------------|----------:|
+| case14 | 0 % | 10³–10⁶× | 100% vs 100% | 0 % |
+| case30 | 33–53 % | 10³–10⁶× | 53% vs 37% (linear ahead) | 8.6 % |
+| case39 | 51–61 % | 10³–10⁶× | 43% vs 43% | 5.7 % |
+| case118 | 0 % | 10³–10⁶× | 92% vs 91% | 4.0 % |
+
+> These N-1 numbers were **corrected during an audit** (`docs/audit/`): the original metric counted islanding outages as insecurity and cascaded into spurious divergence, badly understating security. A preventive SC-OPF (`src/opfml/scopf.py`) was also added; it does not improve N-1 security here — an honest negative result explained in the paper and audit report.
 
 <p align="center">
   <img src="docs/results/fig2_accuracy.png" width="49%">
@@ -64,7 +66,8 @@ Four models on four grids, every prediction scored through a real AC power flow.
 | Split + scaling | `src/opfml/dataset.py` |
 | Models (Linear/RF/XGB/MLP) | `src/opfml/models.py` |
 | Physics + feasibility restore | `src/opfml/feasibility.py` |
-| **N-1 contingency screening** | `src/opfml/contingency.py` |
+| **N-1 contingency screening** (islanding-aware) | `src/opfml/contingency.py` |
+| **Preventive SC-OPF** (iterative derating) | `src/opfml/scopf.py` |
 | Metrics (gap/feas/N-1/speed) | `src/opfml/evaluate.py` |
 | Figures | `src/opfml/plots.py` |
 
@@ -105,6 +108,7 @@ opf-ml-surrogate/
 ├── src/opfml/                # library (incl. contingency.py)
 ├── tests/test_smoke.py
 ├── docs/results/             # real results CSVs + 8 figures (rendered above)
+├── docs/audit/               # independent audit report (PDF + DOCX)
 ├── paper/                    # PDF, DOCX, IEEEtran LaTeX source + figures
 └── requirements.txt · pyproject.toml · Makefile · LICENSE
 ```

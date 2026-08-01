@@ -251,36 +251,53 @@ log).}\label{fig:pareto}
 \end{figure}
 
 \subsection{N-1 contingency security}
-On small, well-meshed case14 every dispatch survives all single-line outages
-(Table~\ref{tab:n1}, Fig.~\ref{fig:n1}). On larger grids, base AC-OPF does not
-enforce N-1 security: the \emph{optimal} dispatch is only 16\% (case30), 25\%
-(case39), and 65\% (case118) N-1 secure. Surrogates inherit this but do not
-systematically worsen it---on case30 they are in fact \emph{more} secure than
-the optimum (linear 33\% vs.\ 16\%), because smoother, less cost-aggressive
-dispatches leave more thermal headroom; on case118 the ordering reverses. N-1
-security is thus a property of the objective, not the learner: obtaining it
-requires security-constrained OPF labels, which this framework already supports.
+We report N-1 security over \emph{non-islanding} contingencies; the islanding
+fraction (4--9\% on the medium grids, 0\% on case14) is structural and unfixable
+by any dispatch. On case14 every dispatch survives all outages
+(Table~\ref{tab:n1}, Fig.~\ref{fig:n1}). On larger grids, base AC-OPF is 37\%
+(case30), 43\% (case39), and 91\% (case118) secure; it does not enforce N-1
+security, so some connected outages still violate a limit. The surrogates match
+the optimum to within a few points on every grid---neither systematically more
+nor less secure. On case30 the linear model is somewhat more secure than the
+optimum (53\% vs.\ 37\%), its smoother dispatch leaving more thermal headroom;
+elsewhere differences are small. N-1 security is thus largely a property of the
+objective, not the learner.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\columnwidth]{fig8_n1_security.png}
-\caption{N-1 security of ML dispatches (bars) vs.\ the optimal dispatch (dashed)
-per grid.}\label{fig:n1}
+\caption{N-1 security (fraction of non-islanding single-line outages survived)
+for ML dispatches (bars) vs.\ the optimal dispatch (dashed) per grid.}\label{fig:n1}
 \end{figure}
 
 \begin{table}[t]\centering
-\caption{Mean fraction of single-line contingencies each dispatch survives.}
+\caption{Mean fraction of \emph{non-islanding} single-line contingencies each
+dispatch survives; final column is the (structural) islanding fraction.}
 \label{tab:n1}
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Grid & Linear & RF & XGB & MLP & OPF\\
+Grid & Lin. & RF & XGB & MLP & OPF & Isl.\\
 \midrule
-case14  & 100\%  & 100\%  & 100\%  & 100\%  & 100\%\\
-case30  & 32.9\% & 22.6\% & 24.0\% & 22.4\% & 15.8\%\\
-case39  & 24.8\% & 25.3\% & 26.5\% & 25.1\% & 24.9\%\\
-case118 & 55.6\% & 55.6\% & 55.8\% & 55.4\% & 65.0\%\\
+case14  & 100\%  & 100\%  & 100\%  & 100\%  & 100\%  & 0\%\\
+case30  & 52.8\% & 34.1\% & 38.5\% & 38.0\% & 37.4\% & 8.6\%\\
+case39  & 40.5\% & 41.3\% & 43.1\% & 41.9\% & 43.1\% & 5.7\%\\
+case118 & 92.0\% & 90.5\% & 90.9\% & 90.5\% & 91.0\% & 4.0\%\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Security-constrained OPF: a negative result}
+Motivated by the residual insecurity, we implemented a preventive SC-OPF that
+iteratively derates only the branches overloading under contingency and
+re-solves. Corrected for two subtleties (the optimizer leaves its dispatch in a
+results table; tightened limits must be restored before scoring), it runs
+correctly but does \emph{not} improve N-1 security here: on case39 it costs
+$\sim$1.4\% more for no gain, and case30 is unchanged and often infeasible.
+case30's insecurity is $\sim$83\% thermal but the system is too tight to
+redispatch; case118 is already $\sim$91\% secure with a voltage-driven residual;
+and derating a branch's base limit does not control its post-contingency flow
+under a \emph{different} outage. Full contingency-constrained OPF with reactive
+controls, or network reinforcement, is required---confirming the base-trained
+surrogates are already about as secure as active-power redispatch allows.
 
 \subsection{Discussion}
 Four findings generalize. The accuracy leaderboard (XGBoost $>$ MLP $\approx$ RF

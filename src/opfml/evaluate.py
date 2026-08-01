@@ -145,7 +145,7 @@ def n1_metrics(bundle, split, cfg, m_samples: int = 40, k_contingencies: int = 2
     dispatch survives---answering whether the surrogate is as secure as the
     solver.
     """
-    from .contingency import n1_security_rate
+    from .contingency import n1_security_rate, islanding_lines
     from .feasibility import apply_gen_setpoints, reconstruct
     from .grids import load_grid
     from .sampling import apply_scenario
@@ -158,30 +158,34 @@ def n1_metrics(bundle, split, cfg, m_samples: int = 40, k_contingencies: int = 2
 
     net = load_grid(cfg["grid"])          # reused for the ML dispatch
     net2 = load_grid(cfg["grid"])         # reused for the optimal dispatch
-    ml_rates, opf_rates = [], []
+    island_set = islanding_lines(net)     # fixed topology property, computed once
+    ml_rates, opf_rates, isl_fracs = [], [], []
     for i in range(n):
         # ML dispatch
         apply_scenario(net, df_test.iloc[i])
         apply_gen_setpoints(net, {c: float(y_pred[i, j]) for j, c in enumerate(target_cols)}, clip=True)
         if reconstruct(net):
-            r, _ = n1_security_rate(net, max_contingencies=k_contingencies, rng=rng)
+            r, _, _ = n1_security_rate(net, max_contingencies=k_contingencies, rng=rng, island_set=island_set)
             if not np.isnan(r):
                 ml_rates.append(r)
         # true OPF dispatch
         apply_scenario(net2, df_test.iloc[i])
         apply_gen_setpoints(net2, true_setpoints(df_test.iloc[i], target_cols), clip=True)
         if reconstruct(net2):
-            r2, _ = n1_security_rate(net2, max_contingencies=k_contingencies, rng=rng)
+            r2, _, isl = n1_security_rate(net2, max_contingencies=k_contingencies, rng=rng)
             if not np.isnan(r2):
                 opf_rates.append(r2)
+            if not np.isnan(isl):
+                isl_fracs.append(isl)
 
     def m(a):
         return float(np.mean(a)) if a else float("nan")
 
     return {
         "n1_n_eval": n,
-        "n1_secure_ml": m(ml_rates),
+        "n1_secure_ml": m(ml_rates),      # over non-islanding contingencies
         "n1_secure_opf": m(opf_rates),
+        "n1_islanding_frac": m(isl_fracs),
         "n1_gap": m(opf_rates) - m(ml_rates) if ml_rates and opf_rates else float("nan"),
     }
 
