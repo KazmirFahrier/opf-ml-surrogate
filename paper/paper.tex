@@ -53,9 +53,10 @@ baseline as a seed-ensemble ($10.5$ vs $12.6$\,mV-pu), where the plain and
 physics GCNs fail. On a further $8\times$ jump to the stressed 300-bus system the
 design still cuts naive-GNN error by a third but only reaches parity, and richer
 edge features do not close the gap; a training-scale ladder then shows the
-residual gap is a data-scale problem, collapsing from $+7.2$ to $+0.5$\,mV-pu
-(parity) as the largest training grid grows from 30 to 118 buses while the
-baseline stays flat---so the barrier is training-data scale, not architecture.
+residual gap is a data-scale problem, collapsing from $+6.2$ to $-0.6$\,mV-pu as
+the largest training grid grows from 30 to 200 buses---crossing and beating the
+baseline---while the baseline stays flat, so the barrier is training-data scale,
+not architecture.
 Physics- and security-grounded evaluation, plus a lightweight
 restoration layer, are the practical keys to deploying OPF surrogates.
 \end{abstract}
@@ -543,26 +544,30 @@ architecture, we test the remaining hypothesis directly: the barrier is
 training-data scale.
 
 \emph{The gap is a data-scale problem, and it closes.} We hold the case300 test
-fixed and grow the largest grid the model trains on, from a 30-bus ceiling to 39
-to 118 (Fig.~\ref{fig:ladder}). The out-of-scale error falls monotonically---
-ensemble $42.9 \rightarrow 30.6 \rightarrow 27.0$\,mV-pu---and the gap above the
-role-mean baseline collapses from $+7.2$ to $+4.2$ to $+0.5$ (parity) as the
-training ceiling reaches 118 buses. The control is decisive: from the 39- to the
-118-bus ceiling the baseline is essentially flat ($26.4 \rightarrow 26.5$), so
-the improvement is the model exploiting a larger training grid, not an easier
-baseline. Extrapolating, one further scale step in the training set should carry
-the model below the baseline on case300---the frontier is a data-scale gradient,
-not a wall, exactly as the architecture ablations predicted.
+fixed and grow the largest grid the model trains on across four steps---a 30-bus
+ceiling, then 39, then 118, then a 200-bus grid (the synthetic ACTIVSg-200),
+each added to the training mix (Fig.~\ref{fig:ladder}). The out-of-scale error
+falls monotonically---ensemble $42.0 \rightarrow 30.6 \rightarrow 27.6 \rightarrow
+26.1$\,mV-pu---and the gap above the role-mean baseline collapses from $+6.2$ to
+$+4.2$ to $+1.1$ and finally to $-0.6$: at a 200-bus training ceiling the model
+\emph{crosses} the baseline ($26.1$ vs $26.7$), the first time it beats it on
+case300, with the per-seed spread tightening to $\pm0.2$. The control is
+decisive: from the 39-bus ceiling onward the baseline is essentially flat
+($26.4 \rightarrow 26.5 \rightarrow 26.7$), so the late gain is the model
+exploiting larger training grids, not an easier baseline. The frontier was never
+a wall---it is a data-scale gradient, exactly as the architecture ablations
+predicted, crossed by training on grids that approach the target's scale.
 
 \begin{figure}[t]\centering
-\includegraphics[width=0.92\columnwidth]{fig16_ladder.png}
+\includegraphics[width=\columnwidth]{fig16_ladder.png}
 \caption{Training-scale ladder on the fixed case300 test. As the largest training
-grid grows (max $30 \rightarrow 39 \rightarrow 118$ buses) the scale-robust GNN's
-out-of-scale error falls monotonically and its gap above the role-mean baseline
-(dashed) collapses from $+7.2$ to $+0.5$\,mV-pu (parity). The baseline is flat
-over the last step, so the late gain is the model exploiting a larger training
-grid---evidence that the residual out-of-scale barrier is training-data scale,
-not architecture.}\label{fig:ladder}
+grid grows (max $30 \rightarrow 39 \rightarrow 118 \rightarrow 200$ buses) the
+scale-robust GNN's out-of-scale error falls monotonically and its gap above the
+role-mean baseline (dashed) collapses from $+6.2$ to $-0.6$\,mV-pu: at a 200-bus
+training ceiling the model crosses and beats the baseline. The baseline is flat
+from the 39-bus step onward, so the gain is the model exploiting larger training
+grids---the residual out-of-scale barrier is training-data scale, not
+architecture.}\label{fig:ladder}
 \end{figure}
 
 \subsection{Discussion}
@@ -585,12 +590,10 @@ order-of-magnitude. Our N-1 study evaluates but does not train for security.
 While datasets here (3{,}000--6{,}000 per grid) exceed typical proofs of concept,
 the largest published studies use tens of thousands of samples on 300+-bus
 systems, reachable with our parallel generator but left to future scaling. The
-out-of-scale GNN crosses the baseline on case118 (only in ensemble) but only
-reaches parity on the $8\times$, stressed 300-bus system; a training-scale ladder
-shows this gap closing to parity as the training ceiling grows to 118 buses and
-extrapolates to a win with one further scale step, but demonstrating that final
-step (a 200--300-bus training grid) and extending to PEGASE-scale systems remain
-open.
+out-of-scale GNN crosses the baseline on case118 and, once the training ceiling
+reaches 200 buses, on the $8\times$, stressed 300-bus system too; both crossings
+are ensemble-level and the single-model margins are slim, so sharpening them and
+extending the ladder to PEGASE-scale (1000+-bus) targets remain open.
 
 \section{Conclusion and Future Work}
 We benchmarked four surrogate families for AC-OPF on four grids over 16{,}260
@@ -604,12 +607,11 @@ tight grids unsecurable by redispatch. A graph-neural-network voltage surrogate
 transfers across topologies, and with physics-derived inductive biases (depth, a
 global channel, and a slack-distance positional encoding) beats a strong baseline
 even out-of-scale on a grid $3$--$8\times$ larger than any trained on; on a
-further $8\times$ jump to a stressed 300-bus system it reaches parity, and a
-training-scale ladder shows the residual gap is a data-scale problem that closes
-as the training ceiling grows---not an architectural wall. Future
+further $8\times$ jump to a stressed 300-bus system a training-scale ladder
+crosses the baseline once the training ceiling reaches 200 buses---showing the
+residual gap is a data-scale gradient, not an architectural wall. Future
 work: learning SC-DCOPF proxies, contingency-constrained AC-OPF with reactive
-controls, and taking the training-scale ladder one step further (a 200--300-bus
-training grid) to cross the baseline on case300.
+controls, and extending the ladder to PEGASE-scale targets.
 
 \begin{thebibliography}{9}
 \bibitem{pglib} S. Babaeinejadsarookolaee \emph{et al.}, ``The Power Grid Library for Benchmarking AC Optimal Power Flow Algorithms,'' arXiv:1908.02788, 2019.

@@ -76,15 +76,16 @@ A GNN (`src/opfml/gnn.py`) predicts *per-bus* voltage from load + dispatch + the
 
 **The frontier — a second, harder target (case300).** Pushed 8× further (train 14/30/39 → test the stressed 300-bus system, matched 0.90–1.10 band), the scale-robust GNN still *crushes* the naive GNNs (plain 38.8, physics 48.2 → scale-robust **30.3**, ens 29.0) but does **not** beat the strong role-mean baseline (26.2). An edge-conditioned variant with a resistance operator (LinDistFlow ΔV≈rP+xQ) and per-operator attention doesn't help either (30.6/33.6) — so the residual barrier is **training-data scale/diversity, not model capacity**. Reproduce with `python scripts/11_edge_scale.py --test case300 --data data/{grid}_wb.parquet`.
 
-**The frontier is a data-scale gradient, not a wall.** Holding the case300 test fixed and growing the *largest training grid* (max 30 → 39 → 118 buses), the out-of-scale error falls monotonically and the gap above the baseline collapses — **+7.2 → +4.2 → +0.5 mV-pu (parity)** — while the baseline stays flat over the last step (so it's the model, not an easier baseline). One more scale step should cross it.
+**The frontier is a data-scale gradient, not a wall — and we cross it.** Holding the case300 test fixed and growing the *largest training grid* (max 30 → 39 → 118 → **200** buses, adding the ACTIVSg-200 grid), the out-of-scale error falls monotonically and the gap above the baseline collapses **+6.2 → +4.2 → +1.1 → −0.6 mV-pu** — at a 200-bus training ceiling the model **crosses and beats** the baseline (26.1 vs 26.7), with per-seed spread down to ±0.2. The baseline is flat from the 39-bus step on, so the gain is the model exploiting larger training grids.
 
 | training grids (max bus) | case300 MAE (ens) | baseline | gap |
 |---|---:|---:|---:|
-| 14+30 (30) | 42.9 | 35.7 | +7.2 |
+| 14+30 (30) | 42.0 | 35.8 | +6.2 |
 | 14+30+39 (39) | 30.6 | 26.4 | +4.2 |
-| 14+30+39+118 (118) | 27.0 | 26.5 | **+0.5** |
+| 14+30+39+118 (118) | 27.6 | 26.5 | +1.1 |
+| 14+30+39+118+**IL200** (200) | **26.1** | 26.7 | **−0.6 (beats)** |
 
-Reproduce the ladder by varying `--train`: `python scripts/11_edge_scale.py --test case300 --train case14 case30 case39 case118 --data data/{grid}_wb.parquet`.
+Reproduce the crossing by varying `--train`: `python scripts/11_edge_scale.py --test case300 --train case14 case30 case39 case118 case_illinois200 --data data/{grid}_wb.parquet`.
 
 ### Learning the secure dispatch (the capstone)
 

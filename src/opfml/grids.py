@@ -20,15 +20,21 @@ _GRID_FACTORIES = {
     "case39": nw.case39,      # New England 39-bus
     "case57": nw.case57,
     "case118": nw.case118,
-    "case300": nw.case300,      # IEEE 300-bus (large out-of-scale test target)
+    "case145": nw.case145,               # 145-bus (intermediate out-of-scale training grid)
+    "case_illinois200": nw.case_illinois200,  # ACTIVSg 200-bus (near-case300 training grid)
+    "case300": nw.case300,               # IEEE 300-bus (large out-of-scale test target)
 }
 
-# Grids whose shipped limits leave AC-OPF infeasible at nominal load. The IEEE
-# 300-bus case does not converge with a 0.94-1.06 voltage band and 100% thermal
-# limits; a modestly wider band + relaxed thermal restores a well-posed,
-# reproducibly convergent AC-OPF without changing the physics.
+# Grids whose shipped limits leave AC-OPF infeasible at nominal load. A modestly
+# wider voltage band (and, where the shipped thermal/reactive limits are the
+# binding infeasibility, dropping the thermal cap or widening reactive limits)
+# restores a well-posed, reproducibly convergent AC-OPF without changing the
+# physics. ``max_loading_percent: None`` drops the thermal cap; ``relax_q: True``
+# widens generator/ext-grid reactive limits (needed by the synthetic ACTIVSg200).
 _LIMIT_RELAXATIONS = {
-    "case300": {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": 150.0},
+    "case300":          {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": 150.0},
+    "case145":          {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None},
+    "case_illinois200": {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
 }
 
 
@@ -44,9 +50,20 @@ def load_grid(name: str):
     if rel:
         net.bus["min_vm_pu"] = rel["min_vm_pu"]
         net.bus["max_vm_pu"] = rel["max_vm_pu"]
-        net.line["max_loading_percent"] = rel["max_loading_percent"]
-        if len(net.trafo):
-            net.trafo["max_loading_percent"] = rel["max_loading_percent"]
+        th = rel.get("max_loading_percent", 100.0)
+        if th is None:
+            for tbl in (net.line, net.trafo):
+                if "max_loading_percent" in tbl:
+                    tbl.drop(columns=["max_loading_percent"], inplace=True, errors="ignore")
+        else:
+            net.line["max_loading_percent"] = th
+            if len(net.trafo):
+                net.trafo["max_loading_percent"] = th
+        if rel.get("relax_q"):
+            for tbl in (net.gen, net.ext_grid):
+                if len(tbl):
+                    tbl["max_q_mvar"] = 1e4
+                    tbl["min_q_mvar"] = -1e4
     return net
 
 

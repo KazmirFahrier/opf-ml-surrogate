@@ -123,6 +123,11 @@ def test_case300_loads():
     # relaxation applied so the OPF is feasible
     assert float(net.bus["min_vm_pu"].min()) <= 0.90 + 1e-9
     assert float(net.bus["max_vm_pu"].max()) >= 1.10 - 1e-9
+    # intermediate out-of-scale training grids register and relax correctly
+    n200 = load_grid("case_illinois200")
+    assert grid_summary(n200)["n_bus"] == 200
+    assert "max_loading_percent" not in n200.line.columns  # thermal cap dropped
+    assert float(n200.gen["max_q_mvar"].max()) >= 1e4 - 1  # reactive limits widened
 
 
 if __name__ == "__main__":
