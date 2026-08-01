@@ -1,0 +1,123 @@
+"""A graph neural network surrogate that transfers across grid topologies.
+
+The tabular models predict a fixed-length generator-setpoint vector, so a model
+trained on one grid cannot be applied to another. A GNN instead predicts a
+*per-bus* quantity (here the optimal voltage magnitude) from per-bus features
+and the network graph, sharing weights across nodes. Because it operates on the
+graph, one trained model applies to grids of any size and topology -- we train
+on the 14-, 30- and 39-bus systems and apply the identical model, unchanged, to
+the unseen 118-bus system.
+
+Representation
+--------------
+nodes    : buses. features = [Pd, Qd, is_gen, is_slack] (demand + role).
+edges    : lines and transformers (undirected).
+target   : optimal voltage magnitude Vm (per unit) at each bus.
+
+The model is a 3-layer GCN (H <- ReLU(A_norm H W)) with a linear head, where
+A_norm is the symmetric-mean-aggregation adjacency with self-loops. Feature
+standardisation uses training-grid statistics only.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+
+# --------------------------------------------------------------------------- #
+# Graph construction (pandapower topology, independent of the operating point)
+# --------------------------------------------------------------------------- #
+class GridGraph:
+    def __init__(self, grid: str):
+        from .grids import load_grid
+        net = load_grid(grid)
+        self.grid = grid
+        self.buses = list(net.bus.index)
+        self.idx = {b: i for i, b in enumerate(self.buses)}
+        n = len(self.buses)
+
+        A = np.eye(n)                                   # self loops
+        for _, r in net.line.iterrows():
+            a, b = self.idx[r["from_bus"]], self.idx[r["to_bus"]]
+            A[a, b] = A[b, a] = 1.0
+        for _, r in net.trafo.iterrows():
+            a, b = self.idx[r["hv_bus"]], self.idx[r["lv_bus"]]
+            A[a, b] = A[b, a] = 1.0
+        d = A.sum(1)
+        self.A_norm = (A / d[:, None]).astype(np.float32)   # mean aggregation
+
+        self.is_gen = np.zeros(n, np.float32)
+        for b in net.gen["bus"].tolist() + net.sgen["bus"].tolist():
+            self.is_gen[self.idx[b]] = 1.0
+        self.is_slack = np.zeros(n, np.float32)
+        for b in net.ext_grid["bus"].tolist():
+            self.is_slack[self.idx[b]] = 1.0
+        # load -> bus and gen -> bus incidence
+        self.load_bus = {li: self.idx[b] for li, b in zip(net.load.index, net.load["bus"])}
+        self.gen_bus = {gi: self.idx[b] for gi, b in zip(net.gen.index, net.gen["bus"])}
+        # per-grid power scale (mean nominal load) makes power features
+        # scale-invariant, so a model transfers across grids of very different size
+        nl = net.load["p_mw"].abs()
+        self.pscale = float(nl[nl > 0].mean()) if (nl > 0).any() else 1.0
+
+    def features(self, row) -> np.ndarray:
+        """Node feature matrix [N,6]: [Pd, Qd, Pg, Vg, is_gen, is_slack].
+
+        Including the dispatch (Pg, Vg) turns the task into a *learned power
+        flow* -- a physical, grid-independent map from injections to voltages --
+        which is what makes cross-topology transfer meaningful.
+        """
+        n = len(self.buses)
+        Pd = np.zeros(n, np.float32); Qd = np.zeros(n, np.float32)
+        Pg = np.zeros(n, np.float32); Vg = np.zeros(n, np.float32)
+        for li, bi in self.load_bus.items():
+            Pd[bi] += float(row.get(f"p_{li}", 0.0))
+            Qd[bi] += float(row.get(f"q_{li}", 0.0))
+        for gi, bi in self.gen_bus.items():
+            Pg[bi] += float(row.get(f"pg_{gi}", 0.0))
+            Vg[bi] = float(row.get(f"vg_{gi}", 0.0))
+        s = self.pscale
+        return np.stack([Pd / s, Qd / s, Pg / s, Vg, self.is_gen, self.is_slack], axis=1)
+
+    def target(self, row) -> np.ndarray:
+        return np.array([float(row[f"vm_{b}"]) for b in self.buses], np.float32)
+
+
+# --------------------------------------------------------------------------- #
+# Model
+# --------------------------------------------------------------------------- #
+def build_model(in_feat=6, hidden=64, layers=3):
+    import torch.nn as nn
+
+    class GCN(nn.Module):
+        def __init__(self):
+            super().__init__()
+            dims = [in_feat] + [hidden] * layers
+            self.ws = nn.ModuleList(nn.Linear(dims[i], dims[i + 1]) for i in range(layers))
+            self.head = nn.Linear(hidden, 1)
+            self.act = nn.ReLU()
+
+        def forward(self, X, A):                        # X:[N,F]  A:[N,N]
+            import torch
+            h = X
+            for w in self.ws:
+                h = self.act(w(torch.matmul(A, h)))
+            return self.head(h).squeeze(-1)             # [N]
+
+    return GCN()
+
+
+# --------------------------------------------------------------------------- #
+# Feature standardisation (Pd, Qd only; role flags left as-is)
+# --------------------------------------------------------------------------- #
+NUM = 3   # first three columns (Pd, Qd, Pg) are standardised; Vg + flags kept
+
+
+def fit_scaler(feature_list):
+    allf = np.concatenate(feature_list, axis=0)
+    mean = allf[:, :NUM].mean(0); std = allf[:, :NUM].std(0) + 1e-6
+    return mean.astype(np.float32), std.astype(np.float32)
+
+
+def apply_scaler(X, mean, std):
+    X = X.copy(); X[:, :NUM] = (X[:, :NUM] - mean) / std
+    return X

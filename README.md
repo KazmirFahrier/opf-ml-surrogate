@@ -59,6 +59,10 @@ On the flexible 39-bus grid it raises AC N-1 thermal security **58% → 90%** (+
 | case118 | **+ corrective voltage** | **100%** | 12 |
 | case30 | any redispatch | *unsecurable* | — |
 
+### Graph neural network surrogate (topology transfer)
+
+A GNN (`src/opfml/gnn.py`) predicts *per-bus* voltage from load + dispatch + the network graph, so one model applies to grids of any size. **In-grid it is excellent** — 4.8 mV-pu voltage MAE on held-out case118, **54% better** than a per-role-mean baseline. **Zero-shot cross-topology transfer is hard** (19.8 vs 17.6 mV-pu on an unseen grid): voltages cluster near nominal so the mean is strong, and fine topology-specific deviations don't transfer with a vanilla GCN — an honestly-reported open problem. Reproduce with `python scripts/09_gnn_transfer.py`.
+
 ### Learning the secure dispatch (the capstone)
 
 Can a fast surrogate *learn* the secure dispatch? Train one XGBoost on SC-DCOPF labels and one on base AC-OPF labels, then compare AC N-1 thermal security on the case39 test set:
@@ -108,6 +112,7 @@ The SC-trained surrogate **inherits 89% of the solver's security** (vs 51% basel
 | **Security-constrained DC-OPF** (LODF/QP) | `src/opfml/scdcopf.py` |
 | **Corrective SC-DCOPF** (post-contingency redispatch) | `src/opfml/corrective.py` |
 | **AC voltage security** (corrective reactive control) | `src/opfml/acsecurity.py` |
+| **Graph neural network** (topology-aware voltage surrogate) | `src/opfml/gnn.py` |
 | Preventive SC-OPF (iterative derating) | `src/opfml/scopf.py` |
 | Metrics (gap/feas/N-1/speed) | `src/opfml/evaluate.py` |
 | Figures | `src/opfml/plots.py` |
@@ -145,7 +150,7 @@ The study used case14 (6000), case30 (3260), case39 (4000), case118 (3000), spli
 ```
 opf-ml-surrogate/
 ├── config/default.yaml
-├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF · 08 learn-secure
+├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF · 08 learn-secure · 09 GNN
 ├── src/opfml/                # library (incl. contingency.py)
 ├── tests/test_smoke.py
 ├── docs/results/             # real results CSVs + 8 figures (rendered above)

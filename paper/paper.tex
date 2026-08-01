@@ -389,13 +389,35 @@ labels (89\%) inherits almost all of the SC-DCOPF solver's N-1 thermal security
 (90\%), far above the base-OPF surrogate (53\%), at inference speed.}\label{fig:mlsc}
 \end{figure}
 
+\subsection{Graph neural network surrogate and the transfer challenge}
+The tabular models predict a fixed-length setpoint vector, so one cannot be
+applied across grids. A GNN instead predicts a per-bus quantity from per-bus
+features and the network graph, sharing weights across nodes. We build a 3-layer
+GCN that predicts optimal bus voltage from $[P_d, Q_d, P_g, V_g, \text{role}]$
+and the line/transformer graph---a learned power flow---with power features
+normalised per grid for scale-invariance. In-grid it is strong: on held-out
+case118 it predicts voltages to 4.8\,mV-pu, 54\% below a per-role mean baseline
+(Fig.~\ref{fig:gnn}). Zero-shot transfer is hard, though: trained on the
+14/30/118-bus systems and applied unchanged to the unseen 39-bus system it
+reaches 19.8\,mV-pu, marginally worse than the baseline (17.6). Because voltages
+cluster near nominal, the mean is strong and fine topology-specific deviations do
+not transfer with a vanilla GCN---locating a real open problem.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{fig13_gnn.png}
+\caption{GNN voltage surrogate. Left: in-grid it beats the baseline by 54\%
+(case118); zero-shot transfer to an unseen grid does not. Right: in-grid
+predicted vs.\ true bus voltage (held-out case118).}\label{fig:gnn}
+\end{figure}
+
 \subsection{Discussion}
 Four findings generalize. The accuracy leaderboard (XGBoost $>$ MLP $\approx$ RF
 $>$ linear) is stable across grid size, but the best deployable model depends on
 the latency budget. Feasibility is only weakly correlated with accuracy and is
 best handled by cheap restoration. N-1 security is governed by the objective, not
-the model---and where a secure dispatch exists, a surrogate can learn it. Larger
-datasets tighten the estimates.
+the model---and where a secure dispatch exists, a surrogate can learn it. GNNs
+are strong per-grid surrogates but do not yet transfer zero-shot across
+topologies. Larger datasets tighten the estimates.
 
 \section{Limitations}
 Speed-ups are measured against PYPOWER (convenient, not the fastest), and
