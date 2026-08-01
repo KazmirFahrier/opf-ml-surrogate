@@ -1,0 +1,3 @@
+{"key": "T1", "train": ["case14", "case30", "case39"], "n_grids": 3, "max_bus": 39, "baseline": 26.4, "mean": 31.41, "std": 1.71, "ensemble": 30.61, "n": 5}
+{"key": "T2", "train": ["case14", "case30", "case39", "case118"], "n_grids": 4, "max_bus": 118, "baseline": 26.51, "mean": 27.8, "std": 0.89, "ensemble": 27.01, "n": 5}
+{"key": "T0", "train": ["case14", "case30"], "n_grids": 2, "max_bus": 30, "baseline": 35.73, "mean": 43.34, "std": 4.33, "ensemble": 42.9, "n": 5}
