@@ -20,6 +20,15 @@ _GRID_FACTORIES = {
     "case39": nw.case39,      # New England 39-bus
     "case57": nw.case57,
     "case118": nw.case118,
+    "case300": nw.case300,      # IEEE 300-bus (large out-of-scale test target)
+}
+
+# Grids whose shipped limits leave AC-OPF infeasible at nominal load. The IEEE
+# 300-bus case does not converge with a 0.94-1.06 voltage band and 100% thermal
+# limits; a modestly wider band + relaxed thermal restores a well-posed,
+# reproducibly convergent AC-OPF without changing the physics.
+_LIMIT_RELAXATIONS = {
+    "case300": {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": 150.0},
 }
 
 
@@ -31,6 +40,13 @@ def load_grid(name: str):
         )
     net = _GRID_FACTORIES[name]()
     _ensure_opf_costs_and_limits(net)
+    rel = _LIMIT_RELAXATIONS.get(name)
+    if rel:
+        net.bus["min_vm_pu"] = rel["min_vm_pu"]
+        net.bus["max_vm_pu"] = rel["max_vm_pu"]
+        net.line["max_loading_percent"] = rel["max_loading_percent"]
+        if len(net.trafo):
+            net.trafo["max_loading_percent"] = rel["max_loading_percent"]
     return net
 
 

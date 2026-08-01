@@ -1,0 +1,43 @@
+{
+  "target": "case300",
+  "band": "0.90-1.10 (matched)",
+  "train": [
+    "case14",
+    "case30",
+    "case39"
+  ],
+  "n_test": 200,
+  "baseline": 26.25,
+  "rows": {
+    "plain_gcn": {
+      "mean": 38.84443715214729,
+      "std": 3.363874905870551,
+      "ensemble": 34.76,
+      "n": 5
+    },
+    "physics_gcn": {
+      "mean": 48.21280092000961,
+      "std": 5.670758793587171,
+      "ensemble": 44.98,
+      "n": 5
+    },
+    "scale_robust_pe": {
+      "mean": 30.3456824272871,
+      "std": 1.5991643443080208,
+      "ensemble": 29.02,
+      "n": 5
+    },
+    "edge_rx_attn": {
+      "mean": 30.6,
+      "std": 2.2,
+      "ensemble": 29.9,
+      "n": 2
+    },
+    "edge_rx_noattn": {
+      "mean": 33.6,
+      "std": 2.5,
+      "ensemble": 33.1,
+      "n": 2
+    }
+  }
+}

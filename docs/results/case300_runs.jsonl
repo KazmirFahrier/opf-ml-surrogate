@@ -1,0 +1,4 @@
+{"name": "baseline", "mean": 26.25, "group": "baseline"}
+{"name": "plain_gcn_L3", "group": "headline", "n": 5, "mean": 38.84443715214729, "std": 3.363874905870551, "seeds": [38.69, 41.79, 43.36, 34.6, 35.77], "ensemble": 34.76, "epochs": 200, "secs": 5.7}
+{"name": "physics_gcn_L3", "group": "headline", "n": 5, "mean": 48.21280092000961, "std": 5.670758793587171, "seeds": [38.1, 54.02, 49.65, 52.69, 46.6], "ensemble": 44.98, "epochs": 200, "secs": 4.7}
+{"name": "scalegnn_L4_resid_pe", "group": "headline", "n": 5, "mean": 30.3456824272871, "std": 1.5991643443080208, "seeds": [30.01, 31.61, 31.13, 31.61, 27.37], "ensemble": 29.02, "epochs": 200, "secs": 32.9}

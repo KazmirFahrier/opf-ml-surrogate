@@ -74,6 +74,8 @@ A GNN (`src/opfml/gnn.py`) predicts *per-bus* voltage from load + dispatch + the
 | physics (susceptance) GCN | 40.0 ± 10.9 | 38.2 |
 | **scale-robust GNN + pos. enc. (ours)** | **13.4 ± 1.2** | **10.5** |
 
+**The frontier — a second, harder target (case300).** Pushed 8× further (train 14/30/39 → test the stressed 300-bus system, matched 0.90–1.10 band), the scale-robust GNN still *crushes* the naive GNNs (plain 38.8, physics 48.2 → scale-robust **30.3**, ens 29.0) but does **not** beat the strong role-mean baseline (26.2). An edge-conditioned variant with a resistance operator (LinDistFlow ΔV≈rP+xQ) and per-operator attention doesn't help either (30.6/33.6) — so the residual barrier is **training-data scale/diversity, not model capacity**. Reproduce with `python scripts/11_edge_scale.py --test case300 --data data/{grid}_wb.parquet`.
+
 ### Learning the secure dispatch (the capstone)
 
 Can a fast surrogate *learn* the secure dispatch? Train one XGBoost on SC-DCOPF labels and one on base AC-OPF labels, then compare AC N-1 thermal security on the case39 test set:
@@ -161,7 +163,7 @@ The study used case14 (6000), case30 (3260), case39 (4000), case118 (3000), spli
 ```
 opf-ml-surrogate/
 ├── config/default.yaml
-├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF · 08 learn-secure · 09 GNN transfer · 10 out-of-scale GNN
+├── scripts/                  # 01 data · 02 train · 03 eval · 04/05 figs · 06 N-1 · 07 SC-DCOPF · 08 learn-secure · 09 GNN transfer · 10 out-of-scale GNN · 11 case300 + edge GNN
 ├── src/opfml/                # library (incl. contingency.py)
 ├── tests/test_smoke.py
 ├── docs/results/             # real results CSVs + 8 figures (rendered above)

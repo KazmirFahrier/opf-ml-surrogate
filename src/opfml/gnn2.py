@@ -122,3 +122,64 @@ def role_prior(graph, rm):
     import numpy as np
     return np.array([rm["s"] if graph.is_slack[b] else (rm["g"] if graph.is_gen[b] else rm["l"])
                      for b in range(len(graph.buses))], np.float32)
+
+
+# --------------------------------------------------------------------------- #
+# Edge-conditioned multi-operator model (widen the out-of-scale margin)
+# --------------------------------------------------------------------------- #
+def build_edge_model(in_feat=8, hidden=64, layers=4, n_ops=2,
+                     use_global=True, use_multihop=True, residual=True, attn=True):
+    """Scale-robust GNN that aggregates over *several* physics operators.
+
+    Motivation. LinDistFlow says the voltage drop along a branch is
+    dV ~ r*P + x*Q: voltage responds to *both* resistance and reactance, whereas
+    the v11 physics operator weighted messages by susceptance (1/x) only. Passing
+    both a susceptance-weighted and a resistance-weighted operator (GridGraph
+    exposes ``A_phys`` and ``A_res``) lets the model form the r- and x-channels
+    the voltage map actually needs. An optional per-operator attention gate lets
+    each node learn how much to trust each channel from its own features, an
+    edge-conditioned generalisation of fixed-weight aggregation.
+
+    ``forward(X, As)`` takes X:[N,F] or [B,N,F] and As: a list of ``n_ops``
+    operator matrices [N,N]. Weights are shared across nodes, so one trained
+    model applies to any grid size/topology.
+    """
+    import torch
+    import torch.nn as nn
+
+    class EdgeGNN(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.layers = layers; self.n_ops = n_ops
+            self.use_global = use_global; self.use_multihop = use_multihop
+            self.residual = residual; self.attn = attn
+            self.inp = nn.Linear(in_feat, hidden)
+            fan = 1 + n_ops + (1 if use_multihop else 0) + (1 if use_global else 0)
+            self.upd = nn.ModuleList(nn.Linear(fan * hidden, hidden) for _ in range(layers))
+            self.norm = nn.ModuleList(nn.LayerNorm(hidden) for _ in range(layers))
+            if use_global:
+                self.gpool = nn.ModuleList(nn.Linear(hidden, hidden) for _ in range(layers))
+            if attn:  # per-node softmax gate over the n_ops operator channels
+                self.gate = nn.ModuleList(nn.Linear(hidden, n_ops) for _ in range(layers))
+            self.head = nn.Sequential(nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, 1))
+            self.act = nn.ReLU()
+
+        def forward(self, X, As):
+            node_dim = -2
+            h = self.act(self.inp(X))
+            for k in range(self.layers):
+                msgs = [torch.matmul(A, h) for A in As[: self.n_ops]]   # one per operator
+                if self.attn:
+                    g = torch.softmax(self.gate[k](h), dim=-1)          # [...,N,n_ops]
+                    msgs = [g[..., i:i + 1] * msgs[i] for i in range(self.n_ops)]
+                parts = [h] + msgs
+                if self.use_multihop:
+                    parts.append(torch.matmul(As[0], msgs[0] if not self.attn else torch.matmul(As[0], h)))
+                if self.use_global:
+                    gp = self.act(self.gpool[k](h.mean(node_dim, keepdim=True)))
+                    parts.append(gp.expand_as(h))
+                upd = self.act(self.norm[k](self.upd[k](torch.cat(parts, dim=-1))))
+                h = h + upd if self.residual else upd
+            return self.head(h).squeeze(-1)
+
+    return EdgeGNN()

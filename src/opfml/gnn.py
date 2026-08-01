@@ -36,7 +36,8 @@ class GridGraph:
         n = len(self.buses)
 
         A = np.eye(n)                                   # topology adjacency + self loops
-        W = np.eye(n)                                   # susceptance-weighted adjacency
+        W = np.eye(n)                                   # susceptance-weighted adjacency (1/x)
+        Wr = np.eye(n)                                   # resistance-weighted adjacency (1/r)
         base = 100.0
         for _, r in net.line.iterrows():
             if not r.get("in_service", True):
@@ -48,6 +49,9 @@ class GridGraph:
             x_pu = abs(float(r["x_ohm_per_km"]) * float(r["length_km"])) / max(zbase, 1e-6)
             w = 1.0 / max(x_pu, 1e-3)                     # electrical coupling ~ 1/reactance
             W[a, b] += w; W[b, a] += w
+            r_pu = abs(float(r.get("r_ohm_per_km", 0.0)) * float(r["length_km"])) / max(zbase, 1e-6)
+            wr = 1.0 / max(r_pu, 1e-3)                     # LinDistFlow: dV also depends on r
+            Wr[a, b] += wr; Wr[b, a] += wr
         for _, r in net.trafo.iterrows():
             if not r.get("in_service", True):
                 continue
@@ -56,10 +60,16 @@ class GridGraph:
             x_pu = max(abs(float(r["vk_percent"])) / 100.0, 1e-3) * base / max(float(r["sn_mva"]), 1e-3)
             w = 1.0 / max(x_pu, 1e-3)
             W[a, b] += w; W[b, a] += w
+            vkr = float(r.get("vkr_percent", 0.0)) or 0.1 * float(r["vk_percent"])
+            r_pu = max(abs(vkr) / 100.0, 1e-3) * base / max(float(r["sn_mva"]), 1e-3)
+            wr = 1.0 / max(r_pu, 1e-3)
+            Wr[a, b] += wr; Wr[b, a] += wr
         d = A.sum(1)
         self.A_norm = (A / d[:, None]).astype(np.float32)     # plain mean aggregation
         dw = W.sum(1)
         self.A_phys = (W / dw[:, None]).astype(np.float32)    # susceptance-weighted (physics)
+        dwr = Wr.sum(1)
+        self.A_res = (Wr / dwr[:, None]).astype(np.float32)   # resistance-weighted (voltage/LinDistFlow)
 
         self.is_gen = np.zeros(n, np.float32)
         for b in net.gen["bus"].tolist() + net.sgen["bus"].tolist():

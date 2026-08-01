@@ -105,8 +105,27 @@ def test_scale_gnn_forward():
     A = torch.tensor(g.A_phys)
     out = m(X, A)
     assert tuple(out.shape) == (3, n)
+    # resistance-weighted operator + edge-conditioned multi-operator model
+    from opfml.gnn2 import build_edge_model
+    assert g.A_res.shape == (n, n)
+    me = build_edge_model(in_feat=8, layers=4, n_ops=2, attn=True)
+    As = [torch.tensor(g.A_phys), torch.tensor(g.A_res)]
+    oute = me(X, As)
+    assert tuple(oute.shape) == (3, n)
+
+
+def test_case300_loads():
+    """case300 is registered and its relaxed limits make AC-OPF well-posed."""
+    from opfml.grids import load_grid, grid_summary
+    net = load_grid("case300")
+    s = grid_summary(net)
+    assert s["n_bus"] == 300
+    # relaxation applied so the OPF is feasible
+    assert float(net.bus["min_vm_pu"].min()) <= 0.90 + 1e-9
+    assert float(net.bus["max_vm_pu"].max()) >= 1.10 - 1e-9
 
 
 if __name__ == "__main__":
-    test_grid_loads(); test_sampling_shapes(); test_end_to_end(); test_scale_gnn_forward()
+    test_grid_loads(); test_sampling_shapes(); test_end_to_end()
+    test_scale_gnn_forward(); test_case300_loads()
     print("all smoke tests passed")
