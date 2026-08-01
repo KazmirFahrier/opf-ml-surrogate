@@ -15,7 +15,9 @@ import pandapower.networks as nw
 _GRID_FACTORIES = {
     "case9": nw.case9,
     "case14": nw.case14,
+    "case24": nw.case24_ieee_rts,
     "case30": nw.case30,
+    "case39": nw.case39,      # New England 39-bus
     "case57": nw.case57,
     "case118": nw.case118,
 }

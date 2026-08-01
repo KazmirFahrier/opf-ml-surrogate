@@ -58,8 +58,8 @@ def physics_metrics(bundle, split, cfg, max_samples: int | None = None) -> dict:
     pf_fail = 0
     restore = cfg["eval"]["restore_feasibility"]
 
+    net = load_grid(cfg["grid"])          # build once, reuse across samples
     for i in range(n):
-        net = load_grid(cfg["grid"])
         apply_scenario(net, df_test.iloc[i])
         pred = {c: float(y_pred[i, j]) for j, c in enumerate(target_cols)}
         apply_gen_setpoints(net, pred, clip=True)
@@ -102,21 +102,87 @@ def physics_metrics(bundle, split, cfg, max_samples: int | None = None) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-def timing_metrics(bundle, split, cfg) -> dict:
-    """Amortised inference time vs the OPF solver time recorded at data-gen."""
-    n = min(cfg["eval"]["n_timing_runs"], len(split.X_test))
-    X = split.X_test[:n]
+def timing_metrics(bundle, split, cfg, repeats: int = 5) -> dict:
+    """Batched inference throughput vs the OPF solver time.
 
-    t0 = time.perf_counter()
-    _ = bundle["model"].predict(X)
-    infer_total = time.perf_counter() - t0
+    Inference is timed over the *entire* test set and repeated several times;
+    the median wall-clock is used so the per-sample figure is not dominated by
+    one-off overheads. OPF time is the mean single-solve time recorded during
+    dataset generation (PYPOWER interior point).
+    """
+    X = split.X_test
+    n = len(X)
+    _ = bundle["model"].predict(X[: min(8, n)])   # warm up caches / lazy init
+
+    times = []
+    for _ in range(max(1, repeats)):
+        t0 = time.perf_counter()
+        bundle["model"].predict(X)
+        times.append(time.perf_counter() - t0)
+    infer_total = float(np.median(times))
     infer_per = infer_total / max(1, n)
 
-    opf_per = float(np.nanmean(split.df_test["opf_time_s"].to_numpy()[:n]))
+    opf_per = float(np.nanmean(split.df_test["opf_time_s"].to_numpy()))
     return {
         "infer_time_per_sample_s": infer_per,
+        "infer_throughput_per_s": (1.0 / infer_per) if infer_per > 0 else float("nan"),
         "opf_time_per_sample_s": opf_per,
         "speedup_x": opf_per / infer_per if infer_per > 0 else float("nan"),
+    }
+
+
+def true_setpoints(df_row, target_cols) -> dict:
+    """Extract the optimal (ground-truth) setpoints from a stored test row."""
+    return {c: float(df_row[c]) for c in target_cols if c in df_row}
+
+
+def n1_metrics(bundle, split, cfg, m_samples: int = 40, k_contingencies: int = 20) -> dict:
+    """N-1 security of the ML dispatch vs. the true OPF dispatch.
+
+    For up to ``m_samples`` test cases we reconstruct both the predicted and the
+    optimal dispatch, then screen up to ``k_contingencies`` single-line outages
+    on each (see contingency.py). We report the mean fraction of outages each
+    dispatch survives---answering whether the surrogate is as secure as the
+    solver.
+    """
+    from .contingency import n1_security_rate
+    from .feasibility import apply_gen_setpoints, reconstruct
+    from .grids import load_grid
+    from .sampling import apply_scenario
+
+    rng = np.random.default_rng(0)
+    y_pred = predict_physical(bundle, split)
+    target_cols = bundle["target_cols"]
+    df_test = split.df_test
+    n = min(m_samples, len(df_test))
+
+    net = load_grid(cfg["grid"])          # reused for the ML dispatch
+    net2 = load_grid(cfg["grid"])         # reused for the optimal dispatch
+    ml_rates, opf_rates = [], []
+    for i in range(n):
+        # ML dispatch
+        apply_scenario(net, df_test.iloc[i])
+        apply_gen_setpoints(net, {c: float(y_pred[i, j]) for j, c in enumerate(target_cols)}, clip=True)
+        if reconstruct(net):
+            r, _ = n1_security_rate(net, max_contingencies=k_contingencies, rng=rng)
+            if not np.isnan(r):
+                ml_rates.append(r)
+        # true OPF dispatch
+        apply_scenario(net2, df_test.iloc[i])
+        apply_gen_setpoints(net2, true_setpoints(df_test.iloc[i], target_cols), clip=True)
+        if reconstruct(net2):
+            r2, _ = n1_security_rate(net2, max_contingencies=k_contingencies, rng=rng)
+            if not np.isnan(r2):
+                opf_rates.append(r2)
+
+    def m(a):
+        return float(np.mean(a)) if a else float("nan")
+
+    return {
+        "n1_n_eval": n,
+        "n1_secure_ml": m(ml_rates),
+        "n1_secure_opf": m(opf_rates),
+        "n1_gap": m(opf_rates) - m(ml_rates) if ml_rates and opf_rates else float("nan"),
     }
 
 
