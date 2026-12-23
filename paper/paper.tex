@@ -180,7 +180,7 @@ beats every model (0.85\,MW against 2.41 for XGBoost), because all ten generator
 there have the same cost curve and all loads move together, so the best dispatch is
 nearly a function of one number. On case118 it beats every model but XGBoost (0.30 against 0.28\,MW),
 and on case30, where line limits bind and location matters, it is far behind (1.21 against 0.23\,MW).
-The second reference is XGBoost with total demand as an extra input. Its error is 16 to 77\% lower than without.
+The second reference is XGBoost with total active and total reactive demand as two extra inputs. Its error is 16 to 77\% lower than without.
 Trees split on one input at a time and approximate a sum poorly. The
 ranking of the models on these data therefore says as much about how well each one finds a
 sum as about OPF.
@@ -188,7 +188,7 @@ sum as about OPF.
 \begin{figure}[t]\centering
 \includegraphics[width=\columnwidth]{fig2_accuracy.png}
 \caption{Error of generator active power by grid (log scale; MW magnitudes differ by
-grid). The last two bars use total demand as an input.}\label{fig:acc}
+grid). The last two bars are given total demand.}\label{fig:acc}
 \end{figure}
 
 \begin{table}[t]\centering
@@ -390,7 +390,8 @@ voltages, which raises the share to 79.3\%, nearly all of the 79.8\% without an
 overload. On case118 the lines have no rating, so the security program has nothing to
 act on: it returns the DC optimum, which costs 1.5\% more than AC-OPF and is not more
 secure. Resetting the voltages after the outage lifts it from 93.8\% to 99.4\%. On
-case39 the DC model accounts for about 0.3 of the 8.7 points of extra cost.
+case39 the 8.7 points of extra cost split into 0.4 for the DC model, 0.9 for the
+10\% margin on the ratings and 7.4 for the outage constraints.
 
 \subsection{Can case30 be secured?}
 An earlier version called case30 provably unsecurable. That conclusion came from the
@@ -557,7 +558,9 @@ mean, and removing any one ingredient of the full design raises the ensemble err
 Not all of this is stable: in the December 2026 runs the model without the positional
 encoding is slightly better (ensemble $11.4$ against $12.4$, and $11.9$ against $12.5$ without
 $V_g$), so five seeds do not settle the value of that ingredient.
-Susceptance weighting helps least here.
+Susceptance weighting helps least here. A variant that reads the resistance and reactance of
+each line does no better on case300 from 14/30/39 (December 2026, single networks: $32.7$ with attention and
+$31.1$ without, against $30.9$ for the scale-robust model).
 
 \emph{A second, harder target: the 300-bus system.} To probe how far
 out-of-scale transfer reaches, we repeat the test on the IEEE 300-bus system---an
@@ -749,6 +752,10 @@ in \texttt{docs/results/july\_2026}.
 violations on case118 came from that, together with placeholder line ratings.
 \item \emph{Violations were counted without a tolerance,} which made network
 violations look common (33--61\%) and unrelated to accuracy.
+\item \emph{No simple reference was reported.} A rule that sees only total demand beats
+every model on case39.
+\item \emph{Unsolved scenarios were dropped without saying how many:} 41\% on case30 and
+26\% on case39, nearly all at high demand.
 \item \emph{The speed-up of $10^3$--$10^6$ covered the bare prediction} in a large
 batch. It left out the power flow and the repair.
 \item \emph{N-1 comparisons drew different outages} for the predicted and the optimal
@@ -766,6 +773,11 @@ cut by 10\%.
 new scenarios, none beats the role mean there.
 \item \emph{The voltage baselines ignored that the GNN receives $V_g$.} Rules that use
 it without training are better: on every grid tested, one of them has a lower error.
+\item \emph{Generators without voltage control were marked as voltage-controlled}, with a
+voltage of zero, on the three largest grids. The effect on case300 was smaller than the
+spread between trainings.
+\item \emph{The source-selection file was a short test run.} It is replaced by a full run
+of every single training grid.
 \item \emph{``Regime, not scale''} was too strong, the advantage on the 1354-bus grid
 was within noise, and the linearization of the voltage equation was wrong.
 \end{itemize}

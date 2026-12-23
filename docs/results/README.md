@@ -32,7 +32,7 @@ These used the graph network before two small corrections. Generators without vo
 | `regime_single_grid*.jsonl`, `sgT_*.jsonl`, `regime_study.json`, `regime_expanded.json`, `twotarget_generalization.json` | One source grid at a time, four targets | `12_source_selection.py` runs the same design on new data |
 | `regime_expanded_n17.json` | Same content as `regime_expanded.json` | |
 | `regime_stats.json`, `grid_mod_and_sensitivity.json` | Voltage profile of each grid, and how limits change it | No |
-| `fourtarget_stats.json` | Correlations over 30 pairs, with the clustered interval | Correlations: `15_transfer_statistics.py`. Interval: no |
+| `fourtarget_stats.json` | Correlations over 30 pairs, with the clustered interval | In part: `15_transfer_statistics.py` repeats the rank correlations for case300 and case1354 and gives 0.93 (regime, only pairs with a known distance) and 0.33 (size) where this file has 0.91 and 0.38. The regime values for case118 and Illinois 200 and the interval: no |
 | `headline_bootstrap_ci.json`, `headline_all.json` | Intervals over test scenarios, trained networks held fixed | No |
 | `circularity_control.json`, `priorfree_transfer_case1354.jsonl` | Network without the role-mean starting point | No |
 | `selection_eval.json`, `regime_selection.jsonl` | Regret of picking one source, two targets | `12_source_selection.py` on new data |

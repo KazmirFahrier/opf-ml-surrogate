@@ -13,7 +13,7 @@ The study is written up in two papers: [`paper/OPF_ML_Paper.pdf`](paper/OPF_ML_P
 ## Results in short
 
 1. **The cost is easy to copy.** Mean cost gaps to the optimum stay within 0.13%.
-2. **The demand data are easier than they look.** All loads move together, so on case39 a rule that sees nothing but total demand (0.85 MW) beats every model (2.4 to 14 MW), and on case118 it beats every model but XGBoost (0.30 against 0.28 MW). Given total demand as an extra input, XGBoost makes 16 to 77% smaller errors.
+2. **The demand data are easier than they look.** All loads move together, so on case39 a rule that sees nothing but total demand (0.85 MW) beats every model (2.4 to 14 MW), and on case118 it beats every model but XGBoost (0.30 against 0.28 MW). Given the totals of active and reactive demand as two extra inputs, XGBoost makes 16 to 77% smaller errors.
 3. **Limits are the hard part.** Voltages and line loadings mostly stay within limits, but 32 to 100% of the predicted dispatches on case39 and case118 ask some generator for more reactive power than it has. Those cases have to go back to the solver.
 4. **The real speed-up is modest.** With the power flow, the limit check and the repair of broken cases, the whole chain is 1 to 21 times as fast as the solver on these small grids. The bare prediction is hundreds to millions of times faster in a large batch, but it is not a usable dispatch.
 5. **Security comes from the objective, not from the model.** Plain AC-OPF survives 49% of line outages on case39, and the surrogates copy that. A surrogate trained on security-constrained labels keeps their security.
@@ -21,7 +21,7 @@ The study is written up in two papers: [`paper/OPF_ML_Paper.pdf`](paper/OPF_ML_P
 
 ## Accuracy and cost
 
-Held-out test scenarios, each scored through an AC power flow. The last two rows per grid are references: a nearest-neighbour rule that sees total demand only, and XGBoost with total demand as an extra input.
+Held-out test scenarios, each scored through an AC power flow. The last two rows per grid are references: a nearest-neighbour rule that sees total demand only, and XGBoost with total active and total reactive demand as two extra inputs.
 
 | Grid | Model | Error of P (MW) | Error of V (10⁻³ pu) | Mean cost gap | 95th percentile |
 |---|---|---:|---:|---:|---:|
@@ -148,7 +148,7 @@ One network for grids of any size: it predicts the voltage of every bus from loa
 | case300 | 14, 30, 39 | 28.2 | **20.9** | 23.1 | 30.9 ± 2.3 | 29.9 | 30.5 |
 | case300 | 14, 30, 39, 118, Illinois 200 | 26.1 | **20.5** | 23.1 | 26.1 ± 0.5 | 25.7 | 25.7 |
 
-Average voltage error in thousandths of a per-unit; five training seeds. One of the two rules has the lowest error in every row. The network beats the role mean on case118 only as an average of five, not on case300 with three training grids, and barely with five. Without the generator voltages among its inputs it does equally well, so it was not using the answer it was given. Five seeds are few: in July the distance to the slack bus helped on case118 (13.4 without it, 10.5 with it), now the network without it is slightly better (11.4 against 12.4).
+Average voltage error in thousandths of a per-unit; five training seeds. One of the two rules has the lowest error in every row. The network beats the role mean on case118 only as an average of five, not on case300 with three training grids, and barely with five. Without the generator voltages among its inputs it does equally well, so it was not using the answer it was given. Five seeds are few: in July the distance to the slack bus helped on case118 (13.4 without it, 10.5 with it), now the network without it is slightly better (11.4 against 12.4). A variant that reads the resistance and reactance of each line does no better on case300 (three training grids): 32.7 with attention and 31.1 without, against 30.9 here.
 
 <p align="center"><img src="docs/results/fig14_scale.png" width="80%"></p>
 
@@ -251,6 +251,8 @@ Split 70/15/15 with a fixed seed. Scenarios without a solution lie at high deman
 | 0% violations on case118 | Reactive limits were not checked. With them, 36 to 100% of the predictions there break one |
 | 33–61% violations on case30 and case39 | Counted without a tolerance. Voltage and loading: 2–20%. All limits: 5–66% |
 | Feasibility is only weakly related to accuracy | With a tolerance, the linear model breaks voltage and loading limits most often and the accurate models less. Reactive limits do not follow accuracy |
+| No simple reference for the dispatch models | A rule that sees only total demand beats every model on case39 |
+| Unsolved scenarios were dropped, but not reported | 41% on case30 and 26% on case39, nearly all at high demand. The accuracy covers only the solvable part |
 | Speed-up 10³–10⁶ | Bare prediction in a batch. The whole chain: 1 to 21 times |
 | N-1 compared on 20 random outages, not the same ones for both sides | Every line, the same for both |
 | Security-constrained dispatch 90%, +14% cost | The slack generator had no upper limit in the program, which ran it at 946 MW on average against a maximum of 646. Two of the outages were not real: rounding hid that they split the grid. Now 80% and +8.7% |
@@ -264,6 +266,7 @@ Split 70/15/15 with a fixed seed. Scenarios without a solution lie at high deman
 | Beats the baseline on 1,354 buses | Level with it (22.51 against 22.54, interval of the difference includes zero) |
 | "Regime, not scale" | Regime more than scale, with the exceptions above. The 0.14 for size was six grids; nine give 0.45 |
 | `selection_bestk.json` | Was a quick test run. It is replaced by a full run of every single training grid, and quick runs write their own file. Combinations of training grids were not run again |
+| Generators without voltage control marked as voltage-controlled, with a voltage of zero | Fixed in the graph data of case300, Illinois 200 and case1354. It moved the case300 result by less than the spread between trainings |
 | Results without a script | Scripts 13 to 16 added. Without a script still: some July transfer figures (see `docs/results/README.md`) |
 
 ## Repository layout
