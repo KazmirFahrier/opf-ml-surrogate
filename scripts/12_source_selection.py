@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Step 12 -- source-grid selection for out-of-scale transfer (regime vs scale).
 
-CPU-only study behind the paper "What Governs Out-of-Scale Transfer of AC-OPF
-Voltage Surrogates?". No GPU, no external data.
+CPU-only study behind the paper in paper/tmlr (which training grid transfers best).
+No GPU, no external data.
 
 It (1) generates wide-band AC-OPF data for all study grids (one voltage band,
 each grid's own registered thermal and reactive limits, see
@@ -10,7 +10,8 @@ opfml/grids.load_wide_band_grid), (2) trains the scale-robust reference GNN on
 each smaller grid alone and evaluates zero-shot transfer to each target on a
 held-out TEST split, (3) computes the prior-transfer score on a DISJOINT PROBE
 split, and (4) evaluates source selection as a procedure: best-k source sets
-chosen by score vs. size vs. random, reporting transfer error and regret.
+chosen by score vs. size vs. random, reporting transfer error and regret. The
+training-free voltage rules of opfml/voltage_baselines.py are reported next to it.
 
 The score needs no training of the network, but it does need solved OPF cases of
 the target grid.
@@ -35,6 +36,7 @@ from opfml.grids import load_wide_band_grid
 from opfml.sampling import sample_loads, apply_scenario
 from opfml.gnn import GridGraph, fit_scaler, apply_scaler
 from opfml.gnn2 import build_scale_model, slack_hops, role_means, role_prior
+from opfml.voltage_baselines import reference_errors
 
 STUDY_GRIDS = ["case9", "case14", "case24", "case30", "case39", "case89pegase",
                "case118", "case_illinois200", "case300", "case1354pegase"]
@@ -167,6 +169,21 @@ def _transfer(job):
                  "prior_error": 1000 * float(np.abs(prior - Y[test]).mean())}
 
 
+def references(target, sources, data, n_target, n_train):
+    """Errors (mpu) of the training-free voltage rules on the target's test half. The
+    role means come from all source grids together."""
+    def cases(grid, rows):
+        g = GridGraph(grid)
+        df = data[grid]
+        return g, [g.features(df.iloc[i]) for i in rows], [g.target(df.iloc[i]) for i in rows]
+
+    rm = role_means([(g, Y) for g, _, Y in
+                     (cases(s, range(min(len(data[s]), n_train))) for s in sources)])
+    _, test = _split(min(len(data[target]), n_target))
+    errors = reference_errors(*cases(target, test), rm)
+    return {k: round(1000 * v, 2) for k, v in errors.items()}
+
+
 class Runner:
     """Runs trainings side by side and remembers the finished ones on disk."""
 
@@ -247,7 +264,9 @@ def main():
         run = Runner(pool, args.cache, settings)
         for target in args.targets:
             sources = [g for g in args.grids if BUS[g] < BUS[target]]     # smaller grids only
-            out["targets"][target] = study_target(target, sources, run, args.kmax)
+            out["targets"][target] = {
+                "references": references(target, sources, data, args.n_target, args.n_train),
+                **study_target(target, sources, run, args.kmax)}
 
     path = f"docs/results/selection_bestk{'_quick' if args.quick else ''}.json"
     os.makedirs("docs/results", exist_ok=True)

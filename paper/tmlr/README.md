@@ -1,4 +1,4 @@
-# TMLR submission source — "What Governs Out-of-Scale Transfer of AC-OPF Voltage Surrogates?"
+# TMLR submission source — "Operating-Regime Alignment Predicts Out-of-Scale Transfer of AC-OPF Voltage Surrogates"
 
 Compile:  `pdflatex main && bibtex main && pdflatex main && pdflatex main`
 
@@ -7,5 +7,5 @@ Compile:  `pdflatex main && bibtex main && pdflatex main && pdflatex main`
 official `tmlr.sty`** from https://github.com/JmlrOrg/tmlr-style-file and change
 `\usepackage{tmlrapprox}` to `\usepackage{tmlr}` (add `[final]` for camera-ready).
 
-All numbers/figures are reproduced by the code in this repository (see the
-repo README and `docs/results/`).
+`docs/results/README.md` in the repository names the script behind each result
+file. Some transfer figures from July 2026 have no script; they are listed there.
