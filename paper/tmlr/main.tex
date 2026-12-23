@@ -18,27 +18,25 @@ do not contest that frontier. We contribute a lightweight, fully reproducible,
 and use it to study a question orthogonal to raw scale: given a large target grid
 and a pool of candidate source grids, which source should one train on? Across
 nine IEEE/PEGASE/ACTIVSg benchmarks and four out-of-scale targets (30 source--target
-pairs), a source grid's usefulness for zero-shot transfer is governed by its
+pairs), a source grid's usefulness for zero-shot transfer follows its
 \emph{operating-regime alignment} with the target---the similarity of their
-optimal-voltage distributions---rather than by scale. Within-target (fixed-effects)
-analysis gives a regime--transfer correlation of Pearson $0.91$, with a
-target-clustered bootstrap 95\% CI of $[0.79,0.98]$; the scale ratio sits at
-$0.38$. We stress-test this against the natural objection that it is circular
-(our surrogate predicts a residual over a voltage prior): the effect persists for
-a \emph{prior-free} surrogate (Spearman $0.93$), so it is not an artifact of the
-prior, though we also report honestly that out-of-scale the surrogate barely
-improves on its prior. Treated as a selection \emph{procedure} on a disjoint probe
-set, a regime score chooses a low-regret source ($\le3.6$ mpu regret) and, unlike
-size-based selection, never fails catastrophically---size incurs $15.6$ mpu regret
-on the 1354-bus target by picking the largest source, yet is oracle-optimal on the
-300-bus target, so the score's value is robustness, not universal dominance. We
-report the remaining boundaries with equal weight: the surrogate's ensemble beats
-a strong role-mean baseline out-of-scale at $3\times$ and $1.5\times$ scale but
-only reaches \emph{parity} at $6.8\times$ (bootstrap CIs); a single probe snapshot
-yields low regret but does not reliably identify the single best source; a fully
-OPF-free power-flow proxy for the score has a firm ceiling; and an
-edge-conditioned surrogate variant does not help. All results reproduce on a
-laptop CPU.
+optimal-voltage distributions---more closely than scale. Within-target
+(fixed-effects) analysis gives a regime--transfer correlation of Pearson $0.91$,
+with a target-clustered bootstrap 95\% CI of $[0.79,0.98]$; the scale ratio sits at
+$0.38$. The objection that this is circular (our surrogate predicts a residual
+over a voltage prior) is only partly met: for a \emph{prior-free} surrogate regime
+still predicts transfer (partial correlation $0.91$ given size), but size then
+predicts it nearly as well given regime ($0.85$), and in 24 of the 30 pairs
+training leaves the surrogate \emph{worse} than the prior it starts from. Used as a
+selection \emph{procedure} on a disjoint probe set, the score picks a source within
+$3.6$ mpu of the best on the two targets first examined, where picking by size
+loses $15.6$ mpu on the 1354-bus target and nothing on the 300-bus target.
+\textbf{The surrogate is not a useful voltage predictor.} Its inputs include the
+optimal generator voltages. Copying them to the generator buses and filling in the
+rest from the neighbours, with no training, gives a lower error than the
+network on @@COPYWHERE@@. The surrogate beats a role-mean baseline at $3\times$
+scale and is level with it at $6.8\times$. We therefore read the results as a study
+of which source grids carry over, not as evidence that the surrogate should be used.
 \end{abstract}
 
 \section{Introduction}
@@ -56,22 +54,24 @@ It leaves a practical question that needs none of that machinery: \textbf{given 
 fixed large target grid and a small pool of candidate source grids, which source
 should one train on?} Intuition says ``the largest / closest in size.'' We show
 that intuition is unreliable, and that a cheap criterion based on operating regime
-does better. We deliberately introduce no architecture and claim no state of the
+is safer on the targets we tested. We deliberately introduce no architecture and claim no state of the
 art; our contributions are a testbed and a carefully bounded analysis:
 \begin{itemize}
 \item \textbf{A reproducible single-machine testbed.} A 100\%-Python pipeline
 (pandapower/PYPOWER \citep{pandapower,matpower}) generating AC-OPF data, a simple
 reference GNN, and out-of-scale transfer evaluation on grids from 9 to 1354 buses
 on a laptop CPU, complementing (not competing with) foundation-model efforts.
-\item \textbf{Regime, not scale, governs source usefulness}, shown with target
-fixed effects over four targets (\S\ref{sec:regime}), and shown \emph{not} to be an
-artifact of our voltage prior via a prior-free control.
+\item \textbf{Regime tracks source usefulness more closely than scale}, shown with
+target fixed effects over four targets (\S\ref{sec:regime}), with a prior-free
+control in which scale matters as well.
 \item \textbf{A source-selection procedure with honest bounds}
-(\S\ref{sec:select}): evaluated on a disjoint probe set, regime scoring is
-low-regret and avoids the catastrophic failures of size-based selection, but a
+(\S\ref{sec:select}): evaluated on a disjoint probe set, regime scoring has low
+regret on two targets and avoids the one large failure of size-based selection; a
 single probe snapshot does not reliably pick the single best source.
-\item \textbf{Negative results and calibration:} parity (not a win) at $6.8\times$
-scale; an OPF-free proxy ceiling; no benefit from richer edge features.
+\item \textbf{Negative results and calibration:} a rule without training beats the
+surrogate because of what its inputs contain (\S\ref{sec:inputs}); parity (not a
+win) at $6.8\times$ scale; an OPF-free proxy ceiling; no benefit from richer edge
+features.
 \end{itemize}
 Throughout we report bus-voltage mean absolute error in $10^{-3}$ per unit,
 abbreviated \emph{mpu}.
@@ -101,13 +101,15 @@ default $0.94$--$1.06$ band; for these we widen it to $0.90$--$1.10$ and, where 
 binding infeasibility is the shipped thermal/reactive limit, remove the thermal cap
 or widen reactive limits. These modifications differ across grids
 (Table~\ref{tab:gridmod}); \S\ref{app:grid} verifies they do not drive the regime
-signal (switching a grid's policy shifts its regime moments by $\le0.009$ pu, far
-below inter-grid distances).
+signal (switching a grid's policy shifts its regime moments by $\le0.009$ pu, small
+against the range of inter-grid distances, $0.07$, though not against the
+smallest one, $0.005$).
 
 \textbf{Reference surrogate.} A homogeneous GNN predicts per-bus optimal voltage
 with weights shared across buses. Messages use a susceptance-weighted operator
-($1/x_{ij}$), motivated by the linearized power flow $\Delta V\approx B^{-1}\Delta
-P$; we add depth, a mean-pooled global channel, a slack-distance positional
+($1/x_{ij}$), motivated by the decoupled linearized power flow,
+$\Delta\theta\approx B'^{-1}\Delta P$ and $\Delta V\approx B''^{-1}\Delta Q$, whose
+inverse matrices are dense; we add depth, a mean-pooled global channel, a slack-distance positional
 encoding, and a residual-over-role-mean-prior target. \emph{None of these is
 novel}; they are the minimal set that makes a small homogeneous GNN a reasonable
 out-of-scale reference (Appendix~\ref{app:ablation}). Full architecture and
@@ -116,8 +118,10 @@ over seeds) and a seed-ensemble.
 
 \textbf{Baseline.} The role-mean baseline predicts each bus's role-mean optimal
 voltage (slack/gen/load) from the source grids; it is grid-independent and needs no
-model training. It is a strong floor: optimal voltages cluster near nominal, and
-naive GNNs do worse (\S\ref{sec:transfer}).
+model training. Optimal voltages cluster near nominal, and naive GNNs do worse
+(\S\ref{sec:transfer}). It ignores one thing the surrogate is given: the generator
+voltage setpoints of the very case being predicted. Section~\ref{sec:inputs} adds
+the two baselines that use them.
 
 \section{Out-of-scale transfer: calibrating the reference model}\label{sec:transfer}
 Training on small grids and evaluating zero-shot on larger targets, we compare the
@@ -127,14 +131,29 @@ get a 95\% CI on the per-scenario gap $\text{baseline}-\text{model}$
 $+2.04$ mpu, CI $[1.97,2.12]$) and at the $200\!\to\!300$ step (case300, $+0.91$,
 $[0.85,0.97]$), but at $6.8\times$ (case1354) the gap is $+0.03$, CI $[-0.00,0.06]$
 ---statistically \emph{parity}. (An earlier draft reported a PEGASE win; the
-bootstrap shows it was within noise once the baseline is well estimated.) Two facts
+bootstrap shows it was within noise once the baseline is well estimated.) These
+intervals cover the choice of evaluation scenarios only. They hold the trained
+networks fixed, so they say nothing about other training seeds or other training
+data: @@RERUNH@@ Two facts
 explain the shrinking margins: growing the largest source from 30 to 200 buses
-monotonically lowers case300 transfer error (Fig.~\ref{fig:ladder}, the barrier is
-data coverage, consistent with \citealp{hhmpnn2025,gridsfm2026}); and an in-grid
+lowers case300 transfer error at every step (Fig.~\ref{fig:ladder}; each step
+adds a grid and with it scenarios and a different voltage regime, so the steps do
+not separate size from the other two); and an in-grid
 oracle (the GNN trained on the target itself) reveals little learnable signal on
 wide-regime targets (on case300 the oracle reaches only $\sim$$22.5$ mpu vs a
 $26.7$ baseline). Naive GCNs without prior/positional encoding do \emph{worse} than
-the baseline out-of-scale (30--48 mpu), confirming the baseline is non-trivial.
+the baseline out-of-scale (30--48 mpu).
+
+\subsection{What the inputs already contain}\label{sec:inputs}
+The input vector of a bus is $[P_d,Q_d,P_g,V_g]$, and $V_g$ is the optimal voltage
+at every generator bus: at those buses the input \emph{is} the label. Two rules
+without any training use this. \emph{Copy} takes the prior everywhere and
+overwrites the generator buses with $V_g$. \emph{Interpolate} then fills each load
+bus with the susceptance-weighted average of its neighbours, solved for the whole
+grid at once. Table~\ref{tab:inputs} compares them with the ensemble, trained
+again in December 2026 with and without $V_g$ among its inputs. @@INPUTSTEXT@@
+
+@@INPUTSTABLE@@
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.60\columnwidth]{fig_headline_ci.png}
@@ -146,11 +165,11 @@ $6.8\times$ (case1354, CI includes 0).}\label{fig:headline}
 \includegraphics[width=0.80\columnwidth]{fig16_ladder.png}
 \caption{Training-scale ladder (fixed case300 target): growing the largest source
 grid monotonically lowers transfer error and the ensemble crosses the baseline at
-a 200-bus source ceiling. The barrier is data coverage, not
-architecture.}\label{fig:ladder}
+a 200-bus source ceiling. In a December 2026 rerun on new training data the last
+step ends level with the baseline (Table~\ref{tab:inputs}).}\label{fig:ladder}
 \end{figure}
 
-\section{What governs source usefulness: regime, not scale}\label{sec:regime}
+\section{What tracks source usefulness: regime more than scale}\label{sec:regime}
 Fix a target; for each candidate source grid train the reference model on that
 source \emph{alone} and measure zero-shot transfer error. We test two predictors:
 \emph{scale} (target/source bus ratio) and \emph{regime alignment}
@@ -162,10 +181,11 @@ four targets (case118, ACTIVSg-200, case300, case1354) naively inflates certaint
 because pairs sharing a target are not independent. We therefore report per-target
 correlations and a within-target (fixed-effects) estimate
 (Fig.~\ref{fig:fourtarget}). Regime alignment predicts transfer within every target
-(per-target regime Spearman $0.83,0.96,1.00$), with one honest exception: on the
+(per-target regime Spearman $0.83,0.96,1.00$), with one exception: on the
 wide-spread case300 the coarse moment distance is weak (Spearman $0.12$, though
 Pearson $0.72$)---the metric is target-dependent, and the more robust predictor is
-the prior-transfer error used in \S\ref{sec:select}. The within-target regime
+the prior-transfer error used in \S\ref{sec:select} (Spearman $0.64$ on case300,
+the same value as the bus count). The within-target regime
 correlation is Pearson $0.91$ with a \emph{target-clustered} bootstrap 95\% CI of
 $[0.79,0.98]$ (resampling whole targets); scale within-target is $0.38$.
 
@@ -179,15 +199,18 @@ $[0.79,0.98]$.}\label{fig:fourtarget}
 
 \textbf{Is this circular?} Our surrogate predicts a residual over a role-mean
 prior, so a source whose prior already matches the target will trivially transfer
-well. We address this directly. (i) We train a \emph{prior-free} surrogate
+well. (i) We train a \emph{prior-free} surrogate
 (absolute-voltage target, no role-mean prior anywhere): regime alignment still
-predicts its transfer (Pearson $0.88$, Spearman $0.93$ on case1354), so the effect
-is \emph{not} an artifact of the prior. (ii) After partialling out (log-)scale, the
-prior-free regime correlation is $+0.91$; among adequately-sized sources
+predicts its transfer (Pearson $0.88$, Spearman $0.93$ on case1354, eight sources),
+so the effect is not only an artifact of the prior. (ii) After partialling out
+(log-)scale, the prior-free regime correlation is $+0.91$. The reverse holds nearly
+as well: after partialling out regime, the correlation with (log-)scale is $+0.85$.
+Without the prior, larger sources are better too. Among adequately-sized sources
 ($\ge30$ buses, excluding tiny grids that are extreme on both axes) regime predicts
-at Spearman $0.89$ versus scale's $0.49$. (iii) We also report the uncomfortable
-fact plainly: out-of-scale with single-source training, the prior-based model on
-average \emph{does not improve} on its own prior (mean $-1.7$ mpu), consistent with
+at Spearman $0.89$ versus scale's $0.49$ (six sources). (iii) Out-of-scale with
+single-source training, the prior-based model on average \emph{does not improve} on
+its own prior: on case1354 it ends $1.7$ mpu worse, and over all four targets it
+ends worse in 24 of 30 pairs, by $2.6$ mpu on average, consistent with
 the low in-grid oracle head-room above; much of the transfer error is prior-governed
 on hard targets, and it is the regime of that prior---which a prior-free model also
 depends on---that our analysis identifies.
@@ -211,16 +234,19 @@ regret is small (top sources are near-tied).}\label{fig:select}
 \end{figure}
 
 Regime scoring achieves low regret on both targets ($0.68$ mpu on case1354, $3.64$
-on case300; Fig.~\ref{fig:select}a) and, crucially, never fails catastrophically.
+on case300; Fig.~\ref{fig:select}a).
 Size-based selection is a gamble: on case1354 the largest source (case300) is a
 poor regime match and incurs $15.6$ mpu regret, whereas on case300 the largest
 source (ACTIVSg-200) is regime-aligned and oracle-optimal ($0$ regret). Random
-selection incurs $17.5$/$6.7$ mpu. Thus the honest claim is not ``regime beats
-scale everywhere'' but ``regime scoring is robust; size selection can fail badly.''
+selection incurs $17.5$/$6.7$ mpu. On these two targets regime scoring never lost
+more than $3.6$ mpu and size selection once lost $15.6$. Two targets do not show
+that the score cannot fail.
 With only a \emph{single} probe snapshot the mean regret is already small ($0.61$,
 $3.47$ mpu; Fig.~\ref{fig:select}b), but the probability of picking the exact best
 source is low ($\approx0.10$) because the top sources are often near-tied---so we
 report regret, not best-pick, as the operational quantity.
+
+@@SELECTION@@
 
 \section{How cheap can scoring be? One solve, and an OPF-free ceiling}\label{sec:cheap}
 The score needs some target OPF solutions. Scoring on $k$ target snapshots, the
@@ -245,15 +271,18 @@ near $0.6$--$0.67$.}\label{fig:cheap}
 \section{Additional negative result: edge features do not help}
 Since voltage drop obeys $\Delta V\approx rP+xQ$ \citep{lindistflow}, we tried a
 resistance-weighted operator plus a per-operator attention gate. It did not help
-(case1354 and case300 within seed noise). The residual out-of-scale barrier is data
-coverage (\S\ref{sec:transfer}) and regime alignment (\S\ref{sec:regime}), not the
-aggregation operator.
+(case1354 and case300 within seed noise).
 
 \section{Limitations}\label{sec:limits}
 (1) \emph{Compute.} CPU only, hundreds of scenarios per grid, 3--10 seeds, reduced
 epochs; we do not compare against foundation-model surrogates
 \citep{lumina2026,gridsfm2026}, a different regime and not our claim. In-grid
-oracles are correspondingly loose. (2) \emph{Single data seed.} One sampling seed;
+oracles are correspondingly loose. The networks in Table~\ref{tab:inputs} and in
+\S\ref{sec:select} were trained again in December 2026 with corrected bus flags;
+all other results are the July 2026 runs, in which generators without voltage
+control were marked as generator buses with a voltage of zero on three grids
+(case300, ACTIVSg-200, case1354). Correcting this moved the case300 ensemble by
+$0.2$--$0.3$ mpu, within seed noise. (2) \emph{Single data seed.} One sampling seed;
 data-seed robustness should be checked at scale. (3) \emph{Prior-dominance.}
 Out-of-scale single-source models barely beat their prior, so on hard targets
 transfer error is largely prior-governed (\S\ref{sec:regime}); a prior-free control
@@ -262,30 +291,38 @@ the prior would sharpen the claim. (4) \emph{Voltage only}; active power,
 feasibility, and $N{-}1$ security are out of scope. (5) \emph{Baseline/metric.} The
 role-mean is a strong but simple floor; the coarse regime moment distance is
 target-dependent (weak on case300), and a fully OPF-free selector is open for
-wide-regime targets. (6) \emph{Selection at $k>1$ sources} is shown for one pair
-comparison; a full best-$k$ study needs multi-source training runs beyond our
-budget. These are boundaries of an analysis; the testbed is built so each can be
+wide-regime targets. (6) \emph{Inputs.} The surrogate receives the optimal
+generator voltages, which a real application would have to predict first
+(\S\ref{sec:inputs}). These are boundaries of an analysis; the testbed is built so each can be
 pushed with more compute.
 
 \section{Conclusion}
 On a reproducible CPU testbed we asked which source grids make AC-OPF voltage
-surrogates transfer out of scale. The answer is operating-regime alignment, not
+surrogates transfer out of scale. Operating-regime alignment tracks it better than
 scale: with target fixed effects, regime predicts source usefulness at Pearson
-$0.91$ (target-clustered CI $[0.79,0.98]$) while scale is far weaker, and the effect
-survives removing the model's voltage prior. As a procedure, a one-solve regime
-score selects low-regret sources and avoids the catastrophic failures of size-based
-selection, though it does not reliably identify the single best near-tied source.
-We report the boundaries---parity at $6.8\times$, an OPF-free proxy ceiling, prior
-dominance on hard targets---with equal weight, and hope the testbed lowers the
+$0.91$ (target-clustered CI $[0.79,0.98]$) while scale is weaker. Without the
+model's voltage prior the regime effect remains, and scale matters as well. As a
+procedure, a one-solve regime score picked sources with low regret on the targets
+tested, though it does not reliably identify the single best near-tied source.
+The surrogate itself is not competitive: a rule that copies its generator-voltage
+input and interpolates is better on most targets. We report the other
+boundaries---parity at $6.8\times$, an OPF-free proxy ceiling, prior dominance on
+hard targets---and hope the testbed lowers the
 barrier to this analysis for groups without large-scale infrastructure.
 
 \subsubsection*{Reproducibility statement}
 All grids are from pandapower's open benchmark set; no external data are
-downloaded. The repository contains the data generators, reference model and
-baselines, the transfer/regime/selection/proxy experiments as numbered scripts, a
-smoke test, per-grid feasibility relaxations (Table~\ref{tab:gridmod}), and a
-\texttt{make} target regenerating every figure on a laptop CPU. Appendix~\ref{app:details}
-gives full experimental details; fixed seeds are used throughout.
+downloaded. The repository contains the data generators, the reference model and
+baselines, a smoke test, and per-grid feasibility relaxations
+(Table~\ref{tab:gridmod}). Numbered scripts repeat the transfer runs (09--11), the
+selection study (12, \texttt{make transfer}) and the correlation statistics (15).
+The raw results of every run are in \texttt{docs/results}, with a note on the origin
+of each file. Three things cannot be repeated from the repository as they were: the
+scripts of the July 2026 power-flow proxy study (\S\ref{sec:cheap}) and of the figures other than
+Fig.~\ref{fig:ablation} were not kept, only their result files, and the July
+2026 training data were not kept, so a rerun draws new scenarios.
+Appendix~\ref{app:details} gives full experimental details; fixed seeds are used
+throughout.
 
 \appendix
 \section{Experimental details}\label{app:details}
@@ -330,8 +367,9 @@ relaxations, and OPF convergence. The modifications differ across grids, but the
 not drive the regime signal: switching a grid's policy to a uniform
 (thermal-removed, reactive-widened) $0.90$--$1.10$ policy shifts its regime moments
 by $\le0.009$ pu (case14: $\Delta\mu\,0.006,\Delta\sigma\,0.001$; case300:
-$0.009,0.005$)---smaller than the smallest inter-grid regime distance ($0.005$) and
-far below the range ($0.07$); case300 remains the $\sigma$-outlier under either
+$0.009,0.005$). That is larger than the smallest inter-grid regime distance
+($0.005$), so it can swap two close neighbours in the ranking, and far below the
+range ($0.07$); case300 remains the $\sigma$-outlier under either
 policy.
 \begin{table}[h]\centering\small
 \caption{Grid list and per-grid OPF feasibility modifications (conv.\ = converged

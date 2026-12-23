@@ -81,6 +81,28 @@ def solve_outage(net, ln) -> bool:
         net.line.at[ln, "in_service"] = True
 
 
+def outage_shares(net, island_set: set, before=None) -> dict:
+    """What the grid survives, over every non-islanding line outage.
+
+    ``thermal``: no line or transformer overloaded. ``network``: no voltage limit
+    broken either. ``all_limits``: generator reactive limits and the slack
+    generator's active power hold as well. ``before(ln)`` may change the dispatch
+    before outage ``ln`` is solved, for a redispatch after the fault.
+    """
+    kept = {"thermal": 0, "network": 0, "all_limits": 0}
+    lines = [ln for ln in draw_outages(net) if ln not in island_set]
+    for ln in lines:
+        if before is not None:
+            before(ln)
+        if solve_outage(net, ln):
+            rep = constraint_report(net)
+            kept["thermal"] += rep["thermal_violations"] == 0
+            kept["network"] += not rep["network_violation"]
+            kept["all_limits"] += not rep["any_violation"]
+    n = len(lines)
+    return {**{k: v / n if n else float("nan") for k, v in kept.items()}, "n": n}
+
+
 def n1_thermal_rate(net, island_set: set, limit_pct: float = 100.5,
                     lines: list | None = None) -> float:
     """Share of non-islanding line outages that overload no line or transformer.

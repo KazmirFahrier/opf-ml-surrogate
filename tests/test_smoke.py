@@ -183,6 +183,20 @@ def test_secure_dispatch_uses_real_outages_only():
     assert len(connected) == 35
 
 
+def test_secure_dispatch_keeps_the_slack_generator_in_range():
+    """The secure programs must respect every generator limit, the slack's too."""
+    from opfml.contingency import islanding_lines
+    from opfml.corrective import solve_corrective_scdcopf
+    from opfml.feasibility import constraint_report, reconstruct
+    from opfml.scdcopf import solve_scdcopf
+    island = islanding_lines(load_grid("case39"))
+    for solve in (solve_scdcopf, solve_corrective_scdcopf):
+        net = load_grid("case39")
+        assert solve(net, island_set=island)["success"] and reconstruct(net)
+        rep = constraint_report(net)
+        assert not rep["slack_p_violation"] and rep["thermal_violations"] == 0
+
+
 def test_lodf_matches_a_direct_solve():
     """Flows after an outage from the LODF equal a DC power flow without the line."""
     import pandapower as pp

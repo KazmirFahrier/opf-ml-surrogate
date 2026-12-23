@@ -23,7 +23,7 @@ import numpy as np
 import pandapower as pp
 from pandapower.pypower.idx_brch import RATE_A
 from pandapower.pypower.idx_bus import PD
-from pandapower.pypower.idx_gen import GEN_BUS, PMAX, PMIN
+from pandapower.pypower.idx_gen import GEN_BUS
 from pandapower.pypower.makeLODF import makeLODF
 from pandapower.pypower.makePTDF import makePTDF
 from scipy.optimize import linprog
@@ -31,7 +31,7 @@ from scipy.optimize import linprog
 from opfml.contingency import islanding_lines
 from opfml.datagen import _solve_one
 from opfml.grids import load_grid
-from opfml.scdcopf import redispatchable_outages
+from opfml.scdcopf import generator_limits, redispatchable_outages
 from opfml.utils import save_json
 
 
@@ -65,9 +65,9 @@ def lowest_worst_loading(net, island_set) -> float:
     n = len(gen)
     s = linprog(np.r_[np.zeros(n), 1.0], A_ub=np.vstack(rows), b_ub=np.concatenate(rhs),
                 A_eq=[np.r_[np.ones(n), 0.0]], b_eq=[demand.sum()],
-                bounds=list(zip(gen[:, PMIN].real, gen[:, PMAX].real)) + [(None, None)],
+                bounds=[*zip(*generator_limits(net, gen)), (None, None)],
                 method="highs")
-    return float(s.x[-1])
+    return float(s.x[-1]) if s.success else float("inf")
 
 
 def outages_without_ac_solution(net, island) -> list:

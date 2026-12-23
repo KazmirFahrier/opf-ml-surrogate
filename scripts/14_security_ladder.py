@@ -13,7 +13,8 @@ secure_dc_vq   secure_dc_v, and after an outage with a voltage problem the
                generator voltages are optimised again with active power held
 
 ``thermal`` counts outages without an overload, ``network`` those that also keep
-every voltage in its band. Operating points that any method cannot solve are left
+every voltage in its band, ``all_limits`` those that also keep the generators'
+reactive power and the slack generator within limits. Operating points that any method cannot solve are left
 out of all rows and counted.
 
     python scripts/14_security_ladder.py --grid case39 --n 12 --workers 4
@@ -25,10 +26,11 @@ import _bootstrap  # noqa: F401
 import numpy as np
 
 from opfml.acsecurity import ac_n1_security
-from opfml.contingency import islanding_lines, n1_security_rate, n1_thermal_rate
+from opfml.contingency import islanding_lines, outage_shares
 from opfml.corrective import corrective_n1, solve_corrective_scdcopf
 from opfml.datagen import _solve_one
-from opfml.feasibility import constraint_report, generation_cost, reconstruct
+from opfml.feasibility import (clip_voltage_setpoints, constraint_report, generation_cost,
+                               reconstruct)
 from opfml.grids import load_grid
 from opfml.sampling import apply_scenario, sample_loads
 from opfml.scdcopf import solve_scdcopf
@@ -39,18 +41,12 @@ def _base_case(net):
     reconstruct(net)
     rep = constraint_report(net)
     return {"cost": generation_cost(net), "base_voltage_violations": rep["v_violations"],
-            "base_violation": rep["any_violation"]}
+            "base_reactive_mvar": rep["q_max_mvar"], "base_slack_mw": rep["slack_p_max_mw"]}
 
 
 def _screen(net, island):
     base = _base_case(net)
-    return {**base, "thermal": n1_thermal_rate(net, island),
-            "network": n1_security_rate(net, island_set=island)[0]}
-
-
-def _clip_voltages(net):
-    limits = net.bus.loc[net.gen["bus"], ["min_vm_pu", "max_vm_pu"]].to_numpy()
-    net.gen["vm_pu"] = np.clip(net.gen["vm_pu"].to_numpy(), limits[:, 0], limits[:, 1])
+    return {**base, **outage_shares(net, island)}
 
 
 def one_point(job):
@@ -74,20 +70,19 @@ def one_point(job):
     if not solve_scdcopf(net, island_set=island, margin=margin)["success"]:
         return "preventive QP not solved"
     out["secure_dc"] = _screen(net, island)
-    _clip_voltages(net)
+    clip_voltage_setpoints(net)
     out["secure_dc_v"] = _screen(net, island)
     again = ac_n1_security(net, island, corrective_voltage=True)
     out["secure_dc_vq"] = {**out["secure_dc_v"], "network": again["secure"],
-                           "thermal": 1 - again["thermal_fail"]}
+                           "all_limits": float("nan")}
 
     net = fresh()
     plan = solve_corrective_scdcopf(net, island_set=island, margin=margin)
     if not plan["success"]:
         return "corrective QP not solved"
-    _clip_voltages(net)
+    clip_voltage_setpoints(net)
     base = _base_case(net)
-    c = corrective_n1(net, plan, island)
-    out["corrective"] = {**base, "thermal": c["thermal"], "network": c["network"]}
+    out["corrective"] = {**base, **corrective_n1(net, plan, island)}
     return out
 
 
@@ -123,8 +118,9 @@ def main():
     print(f"[ladder] {args.grid}: {len(kept)} of {args.n} operating points, skipped {skipped}")
     for name, r in rows.items():
         print(f"  {name:13s} thermal {100 * r['thermal']:5.1f}%  with voltage {100 * r['network']:5.1f}%  "
-              f"cost {r['extra_cost_pct']:+5.1f}%  buses out of band before any outage "
-              f"{r['base_voltage_violations']:.1f}")
+              f"all limits {100 * r['all_limits']:5.1f}%  cost {r['extra_cost_pct']:+5.1f}%  "
+              f"before any outage: {r['base_voltage_violations']:.1f} buses out of band, "
+              f"{r['base_slack_mw']:.0f} MW over the slack's limit")
     save_json(out, f"{args.grid}_security_ladder", args.out)
 
 

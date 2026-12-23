@@ -65,6 +65,15 @@ def apply_gen_setpoints(net, pred: dict, clip: bool = True) -> None:
             net.gen.at[g, "vm_pu"] = v
 
 
+def clip_voltage_setpoints(net) -> None:
+    """Move generator voltage setpoints into the limits of their bus.
+
+    Some shipped setpoints lie outside: one on case39 is 1.0636 with a limit of 1.06.
+    """
+    limits = net.bus.loc[net.gen["bus"], ["min_vm_pu", "max_vm_pu"]].to_numpy()
+    net.gen["vm_pu"] = np.clip(net.gen["vm_pu"].to_numpy(), limits[:, 0], limits[:, 1])
+
+
 def reconstruct(net) -> bool:
     """Run AC power flow. Returns True if it converged."""
     try:

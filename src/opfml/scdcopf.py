@@ -21,9 +21,8 @@ so a ``margin`` derates the thermal limits to leave headroom for the DC/AC gap.
 (2) On standard grids a single dispatch that satisfies *every* single-line
 contingency often does not exist (the strict N-1 problem is infeasible); the
 default ``soft`` mode adds one non-negative slack per contingency, penalised in
-the objective, so the solver minimises total N-1 violation and is always
-feasible. Setting ``enforce_n1=False`` recovers the ordinary DC-OPF, which
-reproduces pandapower's ``rundcopp`` exactly.
+the objective, so the solver minimises total N-1 violation. Setting
+``enforce_n1=False`` recovers the ordinary DC-OPF.
 """
 from __future__ import annotations
 
@@ -63,6 +62,24 @@ def _quad_costs(net, ppc, gen_bus_internal):
     return c1, c2
 
 
+def generator_limits(net, gen, loss_share=0.015):
+    """(Pmin, Pmax) of every generator, the slack generator included.
+
+    ``pp.rundcpp`` builds a power-flow case, and there the slack generator has no
+    limits (+-1e9 MW), so they are read from ``net.ext_grid``. In the AC power flow
+    the slack also covers the losses, which the DC model leaves out. ``loss_share``
+    of the demand is kept free below its maximum for them.
+    """
+    pmin, pmax = gen[:, PMIN].real.copy(), gen[:, PMAX].real.copy()
+    ext = net.ext_grid                             # first rows of the ppc table
+    n = len(ext)
+    if "min_p_mw" in ext:
+        pmin[:n] = ext["min_p_mw"].fillna(-1e9)
+    if "max_p_mw" in ext:
+        pmax[:n] = ext["max_p_mw"].fillna(1e9) - loss_share * net.res_load["p_mw"].sum() / n
+    return pmin, pmax
+
+
 def redispatchable_outages(branch, PTDF, LODF, island_set=None, tol=1e-6):
     """Branch outages that leave the grid connected, so redispatch can act on them.
 
@@ -82,6 +99,38 @@ def redispatchable_outages(branch, PTDF, LODF, island_set=None, tol=1e-6):
             if k not in island_set
             and abs(denominator[k]) > tol
             and np.all(np.isfinite(LODF[:, k]))]
+
+
+def solve_qp(P, q, A, low, high):
+    """min x'Px/2 + q'x subject to low <= Ax <= high. Returns (x or None, status).
+
+    Clarabel is an interior-point solver. An earlier version used OSQP, a first-order
+    method that ran out of iterations on some of these programs. Powers go in as
+    multiples of 100 MW and the cost is scaled to about one, which the solver needs
+    to reach its full accuracy.
+    """
+    import clarabel
+    unit = 100.0
+    A = sp.csr_matrix(A)
+    A.data[np.abs(A.data) < 1e-9] = 0.0            # rounding noise of PTDF and LODF
+    A.eliminate_zeros()
+    low, high = np.asarray(low) / unit, np.asarray(high) / unit
+    scale = 1.0 / (unit * np.abs(q).max())
+    P, q = P * unit ** 2 * scale, q * unit * scale
+    equal = low == high
+    upper = ~equal & np.isfinite(high)
+    lower = ~equal & np.isfinite(low)
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    settings.max_threads = 1
+    r = clarabel.DefaultSolver(
+        sp.triu(P, format="csc"), q,
+        sp.vstack([A[equal], A[upper], -A[lower]], format="csc"),
+        np.concatenate([high[equal], high[upper], -low[lower]]),
+        [clarabel.ZeroConeT(int(equal.sum())),
+         clarabel.NonnegativeConeT(int(upper.sum() + lower.sum()))], settings).solve()
+    status = str(r.status)
+    return (unit * np.array(r.x) if status in ("Solved", "AlmostSolved") else None), status
 
 
 def solve_scdcopf(net, enforce_n1=True, island_set=None, margin=0.9,
@@ -143,24 +192,19 @@ def solve_scdcopf(net, enforce_n1=True, island_set=None, margin=0.9,
     rows.append(pad(np.ones(ng))); lo_c.append(Pd.sum()); hi_c.append(Pd.sum())   # balance
 
     A_all = sp.vstack([sp.csr_matrix(np.array(rows)), sp.eye(nx)]).tocsc()
-    lo_all = np.concatenate([np.array(lo_c), gen[:, PMIN].real, np.zeros(nc)])
-    hi_all = np.concatenate([np.array(hi_c), gen[:, PMAX].real, np.full(nc, np.inf)])
+    pmin, pmax = generator_limits(net, gen)
+    lo_all = np.concatenate([np.array(lo_c), pmin, np.zeros(nc)])
+    hi_all = np.concatenate([np.array(hi_c), pmax, np.full(nc, np.inf)])
 
     c1, c2 = _quad_costs(net, ppc, gbus)
     P = sp.diags(np.concatenate([2.0 * c2 + 1e-6, np.full(nc, 1e-6)]), format="csc")
     q = np.concatenate([c1, np.full(nc, float(penalty))])
 
-    import osqp
-    prob = osqp.OSQP()
-    prob.setup(P=P, q=q, A=A_all, l=lo_all, u=hi_all, verbose=False,
-               eps_abs=1e-5, eps_rel=1e-5, max_iter=50000, polishing=True)
-    r = prob.solve()
-    ok = str(r.info.status) in ("solved", "solved inaccurate", "solved_inaccurate")
-    out = {"success": bool(ok), "status": str(r.info.status), "n_contingencies": len(ks),
+    x, status = solve_qp(P, q, A_all, lo_all, hi_all)
+    out = {"success": x is not None, "status": status, "n_contingencies": len(ks),
            "cost_qp": float("nan"), "total_slack": float("nan")}
-    if not ok:
+    if x is None:
         return out
-    x = np.asarray(r.x).ravel()
     Pg = x[:ng]
     out["cost_qp"] = float(c1 @ Pg + c2 @ (Pg ** 2))
     out["total_slack"] = float(x[ng:].sum()) if nc else 0.0

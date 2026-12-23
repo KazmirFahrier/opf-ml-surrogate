@@ -36,11 +36,10 @@ from pandapower.pypower.makePTDF import makePTDF
 from pandapower.pypower.makeLODF import makeLODF
 from pandapower.pypower.idx_brch import RATE_A
 from pandapower.pypower.idx_bus import PD
-from pandapower.pypower.idx_gen import PMAX, PMIN, GEN_BUS
+from pandapower.pypower.idx_gen import GEN_BUS
 
-from .contingency import solve_outage
-from .feasibility import constraint_report
-from .scdcopf import _quad_costs, redispatchable_outages
+from .contingency import outage_shares
+from .scdcopf import _quad_costs, generator_limits, redispatchable_outages, solve_qp
 
 warnings.filterwarnings("ignore")
 
@@ -64,7 +63,7 @@ def solve_corrective_scdcopf(net, island_set=None, margin=0.9, penalty=1e3,
     rate = branch[:, RATE_A].real.copy(); rate[rate <= 0] = 1e6; rate *= float(margin)
     Pd = bus[:, PD].real.copy()
     gbus = gen[:, GEN_BUS].real.astype(int)
-    pmin, pmax = gen[:, PMIN].real.copy(), gen[:, PMAX].real.copy()
+    pmin, pmax = generator_limits(net, gen)
 
     C = np.zeros((nb, ng))
     for i, b in enumerate(gbus):
@@ -141,17 +140,11 @@ def solve_corrective_scdcopf(net, island_set=None, margin=0.9, penalty=1e3,
         q[T(j)] = float(penalty)
     P = sp.diags(Pdiag, format="csc")
 
-    import osqp
-    prob = osqp.OSQP()
-    prob.setup(P=P, q=q, A=A_all, l=lo_all, u=hi_all, verbose=False,
-               eps_abs=1e-5, eps_rel=1e-5, max_iter=50000, polishing=True)
-    r = prob.solve()
-    ok = str(r.info.status) in ("solved", "solved inaccurate", "solved_inaccurate")
-    out = {"success": bool(ok), "status": str(r.info.status), "n_contingencies": nc, "cost_qp": float("nan"),
-           "total_slack": float("nan"), "corrections": {}}
-    if not ok:
+    x, status = solve_qp(P, q, A_all, lo_all, hi_all)
+    out = {"success": x is not None, "status": status, "n_contingencies": nc,
+           "cost_qp": float("nan"), "total_slack": float("nan"), "corrections": {}}
+    if x is None:
         return out
-    x = np.asarray(r.x).ravel()
     Pg0 = x[:ng]
     out["Pg0"] = Pg0.copy()
     out["cost_qp"] = float(c1 @ Pg0 + c2 @ (Pg0 ** 2))
@@ -169,21 +162,14 @@ def corrective_n1(net, result, island_set) -> dict:
     """AC check of a corrective solution over non-islanding line outages.
 
     For every outage the redispatch planned for it is applied before the power
-    flow. Returns the share of outages without an overload (``thermal``) and
-    without any voltage or loading violation (``network``).
+    flow. Returns the shares of ``outage_shares``.
     """
     base = net.gen["p_mw"].to_numpy(copy=True)
-    thermal = network = considered = 0
-    for ln in net.line.index:
-        if ln in island_set:
-            continue
-        considered += 1
+
+    def redispatch(ln):
         step = result["corrections"].get(int(ln))
-        if step is not None:
-            net.gen["p_mw"] = base + step[1:1 + len(base)]
-        if solve_outage(net, ln):
-            rep = constraint_report(net)
-            thermal += rep["thermal_violations"] == 0
-            network += not rep["network_violation"]
-        net.gen["p_mw"] = base
-    return {"thermal": thermal / considered, "network": network / considered, "n": considered}
+        net.gen["p_mw"] = base if step is None else base + step[1:1 + len(base)]
+
+    shares = outage_shares(net, island_set, before=redispatch)
+    net.gen["p_mw"] = base
+    return shares

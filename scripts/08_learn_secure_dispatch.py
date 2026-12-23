@@ -3,12 +3,13 @@
 
 Generates SC-DCOPF labels for a grid's load samples, trains one surrogate to
 imitate the base AC-OPF active dispatch and one to imitate the SC-DCOPF (secure)
-dispatch, then compares the AC N-1 thermal security of four dispatch sources on
-a held-out test set. The SC-trained surrogate keeps nearly all of the SC-DCOPF
-solver's N-1 security.
+dispatch, then compares the AC N-1 security of four dispatch sources on a held-out
+test set: outages without an overload, and outages that also keep every voltage in
+its band.
 
-Every source sets active power only. The voltage setpoints stay as shipped with
-the grid, so the "base AC-OPF" row is not the full optimum of script 07.
+Every source sets active power only. The voltage setpoints are the ones shipped
+with the grid, moved into the bus limits, so the "base AC-OPF" row is not the full
+optimum of script 14.
 
     python scripts/08_learn_secure_dispatch.py --grid case39 --n 1300 --eval 60 --workers 4
 
@@ -26,7 +27,8 @@ from sklearn.multioutput import MultiOutputRegressor
 from opfml.datagen import load_table
 from opfml.grids import load_grid
 from opfml.sampling import apply_scenario
-from opfml.contingency import islanding_lines, n1_thermal_rate
+from opfml.contingency import islanding_lines, outage_shares
+from opfml.feasibility import clip_voltage_setpoints
 from opfml.scdcopf import solve_scdcopf
 from opfml.utils import save_json
 
@@ -36,6 +38,7 @@ _W: dict = {}
 
 def _start(grid, margin, gidx):
     net = load_grid(grid)
+    clip_voltage_setpoints(net)
     _W.update(net=net, island=islanding_lines(net), margin=margin, gidx=gidx)
 
 
@@ -57,7 +60,8 @@ def _security(job):
     scenario, pg = job
     apply_scenario(_W["net"], scenario)
     _set_dispatch(pg)
-    return n1_thermal_rate(_W["net"], _W["island"])
+    shares = outage_shares(_W["net"], _W["island"])
+    return shares["thermal"], shares["network"]
 
 
 def main():
@@ -98,14 +102,14 @@ def main():
         sources = {"base AC-OPF": y_base[te], "SC-DCOPF solver": y_sc[te],
                    "surrogate(base)": mb.predict(X[te]), "surrogate(SC)": ms.predict(X[te])}
         m = min(args.eval, len(te))
-        print(f"\nAC N-1 thermal security ({m} test samples, shipped voltage setpoints):")
-        secure = {}
+        print(f"\nAC N-1 security ({m} test samples): no overload / voltages in band as well")
+        thermal, network = {}, {}
         for name, Y in sources.items():
             jobs = [(scenarios[keep[te[i]]], Y[i]) for i in range(m)]
-            secure[name] = float(np.nanmean(pool.map(_security, jobs)))
-            print(f"  {name:18s}: {100 * secure[name]:.1f}%", flush=True)
+            thermal[name], network[name] = map(float, np.mean(pool.map(_security, jobs), axis=0))
+            print(f"  {name:18s}: {100 * thermal[name]:.1f}% / {100 * network[name]:.1f}%", flush=True)
     save_json({"grid": args.grid, "labels": len(keep), "asked": len(df), "test_points": m,
-               "margin": args.margin, "thermal_n1": secure}, f"{args.grid}_learned_security")
+               "margin": args.margin, "thermal_n1": thermal, "network_n1": network}, f"{args.grid}_learned_security")
 
 
 if __name__ == "__main__":
