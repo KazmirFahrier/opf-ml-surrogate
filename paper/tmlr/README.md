@@ -8,4 +8,5 @@ official `tmlr.sty`** from https://github.com/JmlrOrg/tmlr-style-file and change
 `\usepackage{tmlrapprox}` to `\usepackage{tmlr}` (add `[final]` for camera-ready).
 
 `docs/results/README.md` in the repository names the script behind each result
-file. Some transfer figures from July 2026 have no script; they are listed there.
+file. The figures of this paper are from July 2026 and have no script; they are
+listed there.

@@ -10,9 +10,10 @@
 | `figures/` | The figures as PNG and PDF. |
 | `tmlr/` | Second paper: which training grid transfers best. |
 
-The results come from the scripts in this repository; the top-level `README.md`
-("Reproducing the results") has the commands, and `docs/results/README.md` names the
-script behind each file. Some transfer figures from July 2026 have no script.
+The results come from the scripts in this repository. The top-level `README.md`
+("Reproducing the results") has the commands for the dispatch, security and transfer
+results, and `docs/results/README.md` names the script behind each file. Some transfer
+figures from July 2026 have no script.
 
 ## Compiling the LaTeX
 

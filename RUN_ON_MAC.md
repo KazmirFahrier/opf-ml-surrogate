@@ -46,9 +46,13 @@ make transfer-quick      # writes selection_bestk_quick.json, for testing the sc
 ```
 
 Delete `data_wideband/` when you change a grid's limits in `src/opfml/grids.py`:
-the cached cases there were solved with the old ones.
+the cached cases there were solved with the old ones. Delete `case24.csv` and
+`runs_*.jsonl` in it if they come from an older version of this repository: the output
+of the static generators of case24 is missing in them.
 
-Subset it (fewer grids/targets/seeds) if you want it faster:
+Subset it (fewer grids/targets/seeds) if you want it faster. A subset writes
+`docs/results/selection_bestk_custom.json`, so it does not replace the full run in
+`selection_bestk.json`:
 ```bash
 python scripts/12_source_selection.py --grids case14 case30 case39 case118 case_illinois200 \
        --targets case118 case_illinois200 --seeds 3 --n-train 120 --epochs 100

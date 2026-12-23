@@ -28,13 +28,14 @@ forest, gradient boosting (XGBoost) and a multilayer perceptron (MLP)---on the I
 passes through an AC power flow and is scored on cost, on network \emph{and}
 generator limits, on time, and on N-1 security. Copying the cost is easy: mean gaps
 stay within 0.13\%. The rest is less favourable than an earlier version of
-this paper said. All loads rise and fall together in the data, so a rule that sees only total demand predicts the dispatch of the 39-bus grid better than every model (0.85 against 2.4\,MW). Between 32 and 100\% of the predicted dispatches on the 39- and 118-bus grids break a reactive limit of some generator. Counting the power flow and the repair,
-the whole chain is 1 to 21 times as fast as the solver, not $10^3$--$10^6$
+this paper said. All loads rise and fall together in the data, so a rule that sees only total demand predicts the dispatch of the 39-bus grid better than every model (0.85 against 2.4\,MW). Between 32 and 97\% of the predicted dispatches on the 39- and 118-bus grids break a reactive limit of some generator. Counting the power flow and the repair,
+the whole chain is 1 to 11 times as fast as the solver, not $10^3$--$10^6$
 times. Plain AC-OPF survives only 49\% of the line outages on the 39-bus
 grid, and the surrogates copy that. A security-constrained DC-OPF with explicit
 post-contingency constraints raises thermal N-1 security there from 60\%
-to 80\% at 8.7\% extra cost, and a surrogate trained on its
-solutions keeps the gain. A graph neural network (GNN) that predicts
+to 80\% at 8.7\% extra cost, for demand within 7\% of nominal, and a surrogate
+trained on its solutions keeps the gain. The DC model does not see reactive power, and
+the secure dispatch breaks a reactive limit at 22 of 23 points before any outage. A graph neural network (GNN) that predicts
 bus voltages, trained on 14--39-bus grids and averaged over five trainings, has less
 error on the 118-bus grid than a role-mean baseline. But it receives the optimal
 generator voltages as input, and a rule that only copies and interpolates them does
@@ -70,8 +71,9 @@ result names its script.
 
 \section{Related Work}
 Benchmarking AC-OPF was standardized by PGLib-OPF~\cite{pglib};
-OPF-Learn~\cite{opflearn} formalizes representative dataset creation, which our
-sampling follows. DeepOPF~\cite{deepopf} predicts dispatch and restores
+OPF-Learn~\cite{opflearn} builds representative datasets by sampling loads from a
+convex set around the feasible region. Our sampling is simpler: one common demand
+factor with small noise per load. DeepOPF~\cite{deepopf} predicts dispatch and restores
 feasibility; DeepOPF-V~\cite{deepopfv} predicts voltages and recovers the state
 via power flow. Sensitivity-informed networks~\cite{sensitivity} and
 Lagrangian-dual methods~\cite{fioretto} inject constraint information into
@@ -201,28 +203,28 @@ Grid & Model & $P_g$ (MW) & $V_g$ (mpu) & gap (\%) & p95 (\%)\\
 case14 & Linear & 1.28 & 0.09 & $+0.007$ & $+0.023$\\
  & RF & 0.203 & 0.02 & $+0.001$ & $+0.003$\\
  & XGBoost & 0.12 & 0.01 & $+0.000$ & $+0.001$\\
- & MLP & 0.234 & 0.02 & $+0.002$ & $+0.007$\\
+ & MLP & 0.224 & 0.02 & $+0.001$ & $+0.004$\\
  & Total only & 0.267 & 0.07 & $+0.000$ & $+0.001$\\
  & XGB + total & 0.0538 & 0.01 & $+0.000$ & $+0.000$\\
 \midrule
 case30 & Linear & 1.76 & 4.30 & $-0.120$ & $+0.237$\\
  & RF & 0.322 & 0.66 & $-0.007$ & $+0.204$\\
  & XGBoost & 0.23 & 0.53 & $-0.021$ & $+0.056$\\
- & MLP & 0.317 & 0.68 & $-0.008$ & $+0.208$\\
+ & MLP & 0.365 & 0.83 & $-0.014$ & $+0.201$\\
  & Total only & 1.21 & 3.64 & $-0.101$ & $+0.527$\\
  & XGB + total & 0.193 & 0.50 & $-0.011$ & $+0.052$\\
 \midrule
 case39 & Linear & 14.1 & 1.64 & $-0.043$ & $+0.198$\\
  & RF & 2.88 & 0.51 & $-0.024$ & $+0.132$\\
  & XGBoost & 2.41 & 0.35 & $-0.016$ & $+0.074$\\
- & MLP & 2.89 & 0.37 & $-0.021$ & $+0.063$\\
+ & MLP & 2.55 & 0.35 & $-0.012$ & $+0.054$\\
  & Total only & 0.853 & 0.55 & $-0.003$ & $+0.014$\\
  & XGB + total & 0.562 & 0.22 & $-0.002$ & $+0.029$\\
 \midrule
 case118 & Linear & 1.71 & 0.35 & $+0.037$ & $+0.258$\\
  & RF & 0.427 & 0.19 & $+0.007$ & $+0.028$\\
  & XGBoost & 0.28 & 0.09 & $+0.002$ & $+0.008$\\
- & MLP & 0.527 & 0.92 & $+0.029$ & $+0.065$\\
+ & MLP & 0.474 & 0.49 & $+0.012$ & $+0.032$\\
  & Total only & 0.302 & 0.20 & $+0.001$ & $+0.002$\\
  & XGB + total & 0.156 & 0.08 & $+0.000$ & $+0.001$\\
 \bottomrule
@@ -232,18 +234,18 @@ case118 & Linear & 1.71 & 0.35 & $+0.037$ & $+0.258$\\
 \subsection{Feasibility and speed}
 Table~\ref{tab:feas} and Fig.~\ref{fig:viol} separate two kinds of limits. Voltage and
 loading limits mostly hold: with the tolerance, 5--20\% of the dispatches on case30
-and 2--7\% on case39 break one, and none on case14 and case118, where the lines have no real rating.
+and 1--7\% on case39 break one, and none on case14 and case118, where the lines have no real rating.
 Without the tolerance it would be 23--64\% on case30 and case39, mostly for excesses of solver size.
 Reactive limits are the hard part. The predictions fix the voltages, reactive power follows from voltage
-differences, and small errors move a lot of it: 41--66\% of the dispatches on case39
-and 36--100\% on case118 break some limit once generators are checked. The MLP breaks a
-reactive limit in every case118 dispatch, by up to 338\,MVAr. Accuracy in MW does not
+differences, and small errors move a lot of it: 41--54\% of the dispatches on case39
+and 36--97\% on case118 break some limit once generators are checked. The MLP breaks a
+reactive limit in 97\% of the case118 dispatches, once by 213\,MVAr. Accuracy in MW does not
 order the models by feasibility.
 
 Restoration solves the OPF again and so returns to the optimum at the price of a
 full solve. The speed of a usable dispatch therefore depends on how often that is
 needed. Counting the prediction, the power flow, the limit check and the repair, the
-chain is 1 to 21 times as fast as the solver (Table~\ref{tab:feas},
+chain is 1 to 11 times as fast as the solver (Table~\ref{tab:feas},
 Fig.~\ref{fig:pareto}). The bare prediction in a large batch is hundreds to millions of times
 faster, but it is not a usable dispatch.
 
@@ -261,25 +263,25 @@ included.}\label{fig:viol}
 \toprule
 Grid & Model & Netw. & All & Strict & $Q$ exc. & Batch & Chain\\
 \midrule
-case14 & Linear & 0 & 0 & 0 & 0.0 & 2{,}837{,}000 & 21.5\\
- & RF & 0 & 0 & 0 & 0.6 & 2{,}930 & 8.6\\
- & XGBoost & 0 & 0 & 0 & 0.4 & 1{,}361 & 14.9\\
- & MLP & 0 & 0 & 0 & 0.5 & 166{,}239 & 17.1\\
+case14 & Linear & 0 & 0 & 0 & 0.0 & 2{,}852{,}189 & 11.3\\
+ & RF & 0 & 0 & 0 & 0.6 & 2{,}079 & 6.2\\
+ & XGBoost & 0 & 0 & 0 & 0.4 & 1{,}112 & 10.2\\
+ & MLP & 0 & 0 & 0 & 0.6 & 161{,}340 & 11.4\\
 \midrule
-case30 & Linear & 20 & 20 & 23 & 0.1 & 1{,}673{,}635 & 4.1\\
- & RF & 5 & 5 & 30 & 1.6 & 2{,}265 & 6.8\\
- & XGBoost & 5 & 5 & 31 & 1.9 & 684 & 9.0\\
- & MLP & 7 & 7 & 25 & 0.7 & 149{,}401 & 8.8\\
+case30 & Linear & 20 & 20 & 23 & 0.1 & 1{,}530{,}638 & 3.4\\
+ & RF & 5 & 5 & 30 & 1.6 & 1{,}412 & 4.9\\
+ & XGBoost & 5 & 5 & 31 & 1.9 & 692 & 6.7\\
+ & MLP & 11 & 11 & 31 & 1.1 & 98{,}015 & 4.8\\
 \midrule
-case39 & Linear & 7 & 52 & 60 & 38.6 & 3{,}156{,}332 & 1.8\\
- & RF & 6 & 53 & 64 & 12.2 & 4{,}797 & 1.7\\
- & XGBoost & 5 & 41 & 54 & 7.8 & 643 & 2.2\\
- & MLP & 2 & 66 & 51 & 5.5 & 225{,}063 & 1.4\\
+case39 & Linear & 7 & 52 & 60 & 38.6 & 2{,}116{,}470 & 2.1\\
+ & RF & 6 & 53 & 64 & 12.2 & 3{,}090 & 1.9\\
+ & XGBoost & 5 & 41 & 54 & 7.8 & 745 & 2.5\\
+ & MLP & 1 & 54 & 50 & 6.4 & 158{,}554 & 2.1\\
 \midrule
-case118 & Linear & 0 & 42 & 1 & 10.1 & 771{,}606 & 2.1\\
- & RF & 0 & 87 & 0 & 7.9 & 2{,}884 & 1.1\\
- & XGBoost & 0 & 36 & 0 & 4.6 & 206 & 2.1\\
- & MLP & 0 & 100 & 0 & 338.4 & 191{,}050 & 1.0\\
+case118 & Linear & 0 & 42 & 1 & 10.1 & 815{,}847 & 2.4\\
+ & RF & 0 & 87 & 0 & 7.9 & 2{,}347 & 1.2\\
+ & XGBoost & 0 & 36 & 0 & 4.6 & 156 & 2.3\\
+ & MLP & 0 & 97 & 0 & 213.4 & 147{,}377 & 1.1\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -296,7 +298,7 @@ the optimal dispatch (Table~\ref{tab:n1}, Fig.~\ref{fig:n1}). Two points stand o
 AC-OPF is not secure: the optimum itself survives 75\% of the outages on case30 and 49\%
 on case39, counting loading and voltage. The average depends on the operating points in the sample; on case30 it falls
 from 95\% at 80\% of nominal demand to 21\% at 103\%. On case14 and case118 only voltages can fail. Second, the surrogates are about as
-secure as the optimum they imitate. The largest difference is 2.4 points (Linear, case30), and
+secure as the optimum they imitate. The largest difference is 3.8 points (MLP, case30), and
 only for RF on case39 does the interval exclude zero. An earlier version found surrogates that were more secure than the
 optimum; it had tested the two on different random outages. Security is a property of the objective:
 a model trained on AC-OPF labels learns the security of AC-OPF.
@@ -316,8 +318,8 @@ points.}\label{fig:n1}
 Grid & Optimum & Linear & RF & XGB & MLP & Split\\
 \midrule
 case14 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 0.0\\
-case30 & 75.1 & 72.7 & 75.2 & 74.8 & 74.1 & 7.3\\
-case39 & 48.7 & 47.8 & 47.1 & 47.0 & 48.0 & 5.7\\
+case30 & 75.1 & 72.7 & 75.2 & 74.8 & 71.2 & 7.3\\
+case39 & 48.7 & 47.8 & 47.1 & 47.0 & 48.8 & 5.7\\
 case118 & 96.4 & 96.3 & 96.4 & 96.4 & 96.4 & 4.0\\
 \bottomrule
 \end{tabular}
@@ -326,8 +328,8 @@ case118 & 96.4 & 96.3 & 96.4 & 96.4 & 96.4 & 4.0\\
 \subsection{Security-constrained OPF via LODF constraints}
 In the DC approximation the flow on branch $l$ after the outage of branch $k$ is
 $f_l + \mathrm{LODF}[l,k]\,f_k$, linear in the dispatch, so preventive SC-DCOPF is a
-single quadratic program: quadratic cost, generator bounds, and flow limits before
-and after every outage. Flows are held to 90\% of each rating to leave room for the
+single quadratic program, which we solve with Clarabel: quadratic cost, generator
+bounds, and flow limits before and after every outage. Flows are held to 90\% of each rating to leave room for the
 difference between DC and AC, and one non-negative slack per contingency, with a
 penalty of 1{,}000 per MW, keeps the program feasible when some outages cannot be
 satisfied. Branch outages that split the grid have no finite LODF. They must be
@@ -338,19 +340,30 @@ branch outages remain, 33 lines and 2 transformers.
 
 \emph{Corrective} SC-DCOPF also lets the dispatch move after each outage, within half
 of each generator's range. It stays a single QP. Table~\ref{tab:ladder} and
-Fig.~\ref{fig:ladder39} compare the methods on the same operating points, after a
-full AC power flow for each outage. On case39 the preventive dispatch raises the share of outages without
+Fig.~\ref{fig:ladder39} compare the methods on the same operating points, all within
+7\% of nominal demand, after a full AC power flow for each outage. On case39 the preventive dispatch raises the share of outages without
 an overload from 59.9\% to 79.8\% for 8.7\% more cost, and corrective redispatch
-reaches 93.7\% for 1.3\%. Demand decides how much security can be bought: the
+reaches 93.7\% for 1.3\%. Added in this order, the 8.7 points are 0.4 for the DC model,
+0.9 for the 10\% margin on the ratings and 7.4 for the outage constraints. The
+corrective 1.3\% is not a price of security: the DC program with the margin and without
+outages costs the same, and redispatch after an outage is free in the objective. Demand
+decides how much security can be bought: the
 preventive dispatch survives 94\% of outages at 93\% of nominal demand and 64\% at
-106\%. One of 24 points has no solution, because even the intact grid cannot stay
-below 90\% of its ratings. The slack generator needs care in this program. The
+106\%. The slack generator needs care in this program. The
 power-flow case from which the matrices are built gives it no limit, and without one
 the program planned up to 1{,}033\,MW from a machine rated at 646\,MW and reported
 90\% security. We read its limit from the grid data and keep 1.5\% of demand free
-for losses. No method controls reactive power after the outage: counting generator
-limits too, 1\%, 10\% and 28\% of the outages pass for the optimum, the preventive
-and the corrective dispatch.
+for losses. One of 24 points, at 107.4\% of nominal demand, has no solution: with this
+reserve even the intact grid cannot stay below 90\% of its ratings, while with all 646\,MW
+it can.
+
+The DC programs do not see reactive power. Before any outage the preventive dispatch
+exceeds a reactive limit by more than 1\,MVAr at 22 of the 23 points (6.7\,MVAr on average)
+and the corrective one at 14. On case118 the preventive dispatch does so at all 8 points. So
+the secure dispatch does not pass the check that Table~\ref{tab:feas} applies to the models. No method
+controls reactive power after the outage either: counting generator limits too, 1\%, 10\% and
+28\% of the outages pass on case39 for the optimum, the preventive and the corrective
+dispatch.
 
 \begin{table}[t]\centering
 \caption{Security methods on the same operating points (number in brackets): share of outages without an overload, with voltages in band as well, and with all generator limits as well (\%), and extra cost over the AC-OPF optimum (\%).}\label{tab:ladder}
@@ -389,9 +402,7 @@ loading and voltage in band, against 43.7\% for the AC-OPF optimum. After an out
 voltages, which raises the share to 79.3\%, nearly all of the 79.8\% without an
 overload. On case118 the lines have no rating, so the security program has nothing to
 act on: it returns the DC optimum, which costs 1.5\% more than AC-OPF and is not more
-secure. Resetting the voltages after the outage lifts it from 93.8\% to 99.4\%. On
-case39 the 8.7 points of extra cost split into 0.4 for the DC model, 0.9 for the
-10\% margin on the ratings and 7.4 for the outage constraints.
+secure. Resetting the voltages after the outage lifts it from 93.8\% to 99.4\%.
 
 \subsection{Can case30 be secured?}
 An earlier version called case30 provably unsecurable. That conclusion came from the
@@ -539,8 +550,8 @@ scale-robust GNN              & $17.2\pm3.7$  & 13.4\\
 Test & Training grids & Role & Copy & Interp. & GNN & GNN, no $V_g$\\
 \midrule
 case118 & 14/30/39 & 14.2 & 8.3 & \textbf{5.3} & 12.4 & 12.5\\
-case300 & 14/30/39 & 28.2 & \textbf{20.9} & 23.1 & 29.9 & 30.5\\
-case300 & 14/30/39/118/200 & 26.1 & \textbf{20.5} & 23.1 & 25.7 & 25.7\\
+case300 & 14/30/39 & 26.5 & \textbf{19.6} & 23.2 & 28.9 & 28.9\\
+case300 & 14/30/39/118/200 & 26.6 & \textbf{21.0} & 23.2 & 25.6 & 25.5\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -558,51 +569,54 @@ mean, and removing any one ingredient of the full design raises the ensemble err
 Not all of this is stable: in the December 2026 runs the model without the positional
 encoding is slightly better (ensemble $11.4$ against $12.4$, and $11.9$ against $12.5$ without
 $V_g$), so five seeds do not settle the value of that ingredient.
-Susceptance weighting helps least here. A variant that reads the resistance and reactance of
-each line does no better on case300 from 14/30/39 (December 2026, single networks: $32.7$ with attention and
-$31.1$ without, against $30.9$ for the scale-robust model).
+Susceptance weighting helps least here.
 
 \emph{A second, harder target: the 300-bus system.} To probe how far
 out-of-scale transfer reaches, we repeat the test on the IEEE 300-bus system---an
 $8\times$ jump from the 39-bus training ceiling, and a stressed, heterogeneous
 grid (128 transformers, a wide $0.90$--$1.10$ feasible voltage band that we match
-in the training grids to isolate scale from regime; Fig.~\ref{fig:c300}a). The naive
-models do much worse than the role mean---plain GCN
-$38.8\pm3.4$, physics GCN $48.2\pm5.7$\,mV-pu---while the scale-robust design cuts
-that by a third to $30.3\pm1.6$ (ensemble $29.0$). But the role-mean baseline here
-is a strong $26.2$\,mV-pu, and the model does \emph{not} beat it. We also tried to
-widen the margin with an edge-conditioned variant adding a resistance-weighted
+in the training grids to isolate scale from regime; Fig.~\ref{fig:c300}a). In July 2026
+the naive models did much worse than the role mean ($26.2$\,mV-pu), with $38.8\pm3.4$ for
+the plain GCN and $48.2\pm5.7$ for the physics GCN. The scale-robust design came closer,
+with $30.3\pm1.6$. On new scenarios (December 2026) it scores $30.5\pm2.4$ and its
+ensemble $28.9$, with or without $V_g$, against a role mean of $26.5$. So it does
+\emph{not} beat the role mean. An edge-conditioned variant adds a resistance-weighted
 operator (LinDistFlow: $\Delta V \approx rP + xQ$, so voltage needs an
 $r$-channel as well as the susceptance $1/x$-channel) and a per-operator
-attention gate; it did not help ($30.6$ with attention, $33.6$ without).
+attention gate. It does not beat the role mean either: as single networks $30.8\pm1.3$ with attention
+and $31.1\pm1.4$ without, as ensembles $28.8$ and $28.3$.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\columnwidth]{fig15_case300.png}
-\caption{Out-of-scale transfer to the 300-bus system (train 14/30/39-bus).
-(a) The scale-robust GNN and its edge-conditioned variant cut the naive
-plain/physics GCN error by a third, but neither beats the strong role-mean
-baseline (dashed, $26.2$\,mV-pu). (b) The frontier across two large targets: the
-design beats the baseline on case118 ($3$--$8\times$) but sits above it on the
-$8\times$, stressed case300.}\label{fig:c300}
+\caption{Out-of-scale transfer to the 300-bus system (train 14/30/39-bus), July 2026 runs.
+(a) The scale-robust GNN and its edge-conditioned variant have less error than the
+plain and physics GCNs, but neither beats the role mean (dashed, $26.2$\,mV-pu). (b) Two large targets: the ensemble has a lower
+error than the role mean on case118 ($3$--$8\times$) and a higher one on the
+$8\times$, stressed case300. The label ``beats'' is the July 2026 wording. A single
+network does not beat the role mean on case118, and the rules that use $V_g$ do
+better than the ensemble (Table~\ref{tab:refs}).}\label{fig:c300}
 \end{figure}
 
 \emph{Adding training grids.} We hold the case300 test fixed and add grids to the
 training mix in four steps: 14 and 30 buses, then 39, then 118, then the synthetic
 ACTIVSg-200 (Fig.~\ref{fig:ladder}). The ensemble error falls at every step
 ($42.0 \rightarrow 30.6 \rightarrow 27.6 \rightarrow 26.1$\,mV-pu) and the gap to the
-role mean goes from $+6.2$ to $+4.2$, $+1.1$ and $-0.6$. Each step adds a grid, and
+role mean goes from $+6.2$ to $+4.2$, $+1.1$ and $-0.7$. Each step adds a grid, and
 with it scenarios and another voltage regime, so this does not separate size from the
-other two, and it does not show that architecture cannot help. The last step is
-within the uncertainty of the experiment: on new scenarios (December 2026) the same ensemble
-scores 25.7\,mV-pu against a role mean of 26.1, and exactly the same without the
-generator voltages among its inputs.
+other two, and it does not show that architecture cannot help. The lead after the last
+step is small. On new scenarios (December 2026) the same five grids give $26.1\pm0.4$\,mV-pu
+for one network and $25.6$ for the ensemble, against a role mean of $26.6$. Without the
+generator voltages among its inputs the ensemble scores $25.5$, and copying those voltages
+gives $21.0$ without training.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\columnwidth]{fig16_ladder.png}
 \caption{Adding training grids, fixed case300 test (July 2026 runs). The ensemble
 error falls at every step, and the gap to the role mean (dashed) goes from $+6.2$ to
-$-0.6$\,mV-pu. Copying the generator voltages gives 20.5 and interpolating them
-23.1\,mV-pu without training.}\label{fig:ladder}
+$-0.7$\,mV-pu (the $-0.6$ at the bottom of the figure is a rounding slip). The label
+``GNN beats baseline'' is the July wording: the lead over the role mean is small. On the
+December 2026 scenarios, copying the generator voltages gives 21.0 and interpolating them
+23.2\,mV-pu without training.}\label{fig:ladder}
 \end{figure}
 
 \emph{PEGASE: the largest jump.} Trained only on grids up to 200 buses and tested on
@@ -615,17 +629,18 @@ scenarios (December 2026), without any training.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.98\columnwidth]{fig17_pegase.png}
-\caption{Out-of-scale transfer across three targets, July 2026 runs. Against the role
-mean the ensemble has $17\%$ less error on case118 and $2\%$ less on case300. The
-$2\%$ shown for the 1354-bus grid did not survive a better estimate of the baseline;
-the two are level there. The rules that use $V_g$ are not shown
+\caption{Out-of-scale transfer across three targets, July 2026 runs. The title and the
+labels ``beats'' are the July wording. Against the role mean the ensemble has $17\%$
+less error on case118. On case300 it has $2\%$ less, and $4\%$ less in the
+December 2026 runs. The $2\%$ on the 1354-bus grid did not survive a better estimate of the
+baseline, and the two are level there. The rules that use $V_g$ are not shown
 (Table~\ref{tab:refs}).}\label{fig:pegase}
 \end{figure}
 
 \subsection{Which training grids? Regime more than scale}\label{sec:regime}
 Adding the 300-bus grid, the closest to the 1354-bus target by size, did not improve
 transfer to it. What makes a training grid useful, then? We train the scale-robust
-GNN on each grid \emph{individually} and test on case1354. The per-grid transfer error spans a $4\times$ range
+GNN on each grid \emph{individually} and test on case1354 (July 2026 runs). The per-grid transfer error spans a $4\times$ range
 ($18.3$ to $70.6$\,mV-pu), and the order of the nine grids follows one
 quantity, the training grid's \emph{operating-regime distance} to the target,
 $|\Delta\mu| + |\Delta\sigma|$ between their optimal bus-voltage distributions
@@ -641,9 +656,9 @@ target's ($1.070$, $0.021$). The surrogate predicts a residual over a per-role
 mean-voltage prior, so part of this relation is built in: a grid with other voltages
 hands the model a worse starting point. Over all four targets studied in the companion
 paper, training ends worse than that starting point in 24 of 30 source--target pairs,
-by $2.6$\,mV-pu on average (20 of 30 in the December 2026 repeat). For a model without the prior, regime still predicts
+by $2.6$\,mV-pu on average (20 of 30 and $2.5$ in the December 2026 repeat). For a model without the prior, regime still predicts
 transfer (partial correlation $0.91$ given size), and size then does nearly as well
-($0.85$ given regime).
+($0.85$ given regime). The December repeat, with the prior, gives $0.83$ and $0.27$.
 
 \emph{A training-free selection rule.} Score each candidate grid by the MAE its
 role-mean prior incurs on a handful of the target's OPF snapshots (no GNN
@@ -654,37 +669,43 @@ $26.4$\,mV-pu, Fig.~\ref{fig:regime}c)---same model, same budget, only the choic
 of grids differs. This comparison of two-grid sets is from July 2026. Combinations of
 training grids were not run again with the corrected code. With one training grid at a time the December 2026
 runs agree: on case1354 the score picks case39, $3.4$\,mV-pu worse than the best single grid, while the
-largest grid, case300, is $14.6$ worse. Regime distance ranks the nine grids at $\rho=0.97$, scale at $0.47$.
+largest grid, case300, is $14.6$ worse and an average grid $17.7$. Regime distance ranks the nine grids at
+$\rho=0.98$, scale at $0.50$. On the other three targets the score and the largest
+grid both lose at most $1.7$, an average grid $6.4$ to $17.6$.
 
 \begin{figure*}[t]\centering
 \includegraphics[width=\textwidth]{fig18_regime.png}
 \caption{What makes a training grid useful for out-of-scale transfer (test:
-case1354). (a) Per-grid transfer error vs operating-regime distance to the
-target ($\rho = 1.00$). (b) The same error vs scale ratio (target/training buses):
-$\rho = 0.45$ over the nine grids shown. The $0.14$ printed in the panel belongs to
-the first six grids. The size-closest grid case300 is among the worst. (c) The selection rule: picking the two
-regime-closest grids beats picking the two scale-closest by $29\%$, same model and
-budget. July 2026 runs.}\label{fig:regime}
+case1354), July 2026 runs. Panels (a) and (b) show the six training grids of the first
+run. (a) Transfer error against operating-regime distance to the target (rank
+correlation $1.00$). (b) The same error against scale ratio, target over training buses
+($0.14$). Over all nine training grids the values are $1.00$ and $0.45$. (c) The selection
+rule: the two regime-closest grids give $29\%$ less error than the two scale-closest,
+with the same model and budget. The title ``Regime, not scale'' is the July wording and
+too strong (Section~\ref{sec:corr}): size also helps to rank the grids, but less than
+regime.}\label{fig:regime}
 \end{figure*}
 
 \subsection{Does the rule generalise? A second target and an OPF-free proxy}
 A single target invites over-fitting a story, so we repeat the single-grid study
-with case300 as the target (candidates: the 14--200-bus grids). Scale is unreliable:
+with case300 as the target (candidates: the 14--200-bus grids; July 2026 runs). Scale is unreliable:
 its rank correlation is $+0.14$ on case1354 (six grids) and $+0.70$ on case300 (five
 grids). A grid's \emph{prior-transfer error}, the MAE its role-mean prior incurs on
-the target, follows the transfer error on both ($r = 0.96$ on case300); pooling all eleven grid--target pairs it predicts actual
+the target, has $+0.94$ and $+0.70$ on the same grids, so on case300 it orders them no better
+than size. Pooling all eleven grid--target pairs it predicts actual
 transfer at Pearson $0.99$ while scale sits at $0.11$ (Fig.~\ref{fig:twotarget}).
 The coarse voltage-moment distance $|\Delta\mu|+|\Delta\sigma|$ ranks case1354
 perfectly but is weak on case300 (Spearman $0.12$ over eight sources). The
 prior-transfer error, which our selection score uses, holds up better there, with
-$0.64$, the same as the bus count.
+$0.64$, the same as the bus count. In the December 2026 repeat the three values on case300 are
+$0.21$, $0.86$ and $0.43$.
 
-\emph{How cheap can the score be?} We first asked whether target OPF solves can
+\emph{How cheap can the score be?} This part is from July 2026. It was not run again, and its script was not kept. We first asked whether target OPF solves can
 be avoided entirely with a purely input-side proxy: a power flow with generators
 set near the upper voltage bound, mimicking the OPF's voltage-raising (no
 optimisation, no labels). For case1354 it recovers the ranking (Spearman $0.83$)
-and reproduces the selection---picking \{case39, case118\} over \{ACTIVSg-200,
-case300\}, the $29\%$ gain with \emph{zero} target OPF solves---but it degrades
+and reproduces the selection of \{case39, case118\} over \{ACTIVSg-200,
+case300\}, the July gain of $29\%$, with \emph{zero} target OPF solves. But it degrades
 on case300 (Spearman $0.30$). Reasoning that the wide-spread regime of a stressed
 grid was the missing ingredient, we tried a setpoint sweep to expose voltage
 spread; it did not rescue the pooled proxy (Spearman $0.61$ across both targets,
@@ -705,7 +726,7 @@ the cost-driven part of the operating regime.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\columnwidth]{fig20_opffree.png}
-\caption{How cheap can grid selection be? (a) Pooled correlation of the
+\caption{How cheap can grid selection be? July 2026 runs. (a) Pooled correlation of the
 prior-transfer selector with actual transfer vs the number of target OPF
 snapshots used: it saturates at one snapshot (Pearson $0.98$), well above the
 best zero-OPF power-flow proxy (dotted, $0.67$). (b) Zero-OPF proxies
@@ -715,12 +736,13 @@ breaks the ceiling to $0.91$.}\label{fig:opffree}
 
 \begin{figure}[t]\centering
 \includegraphics[width=\columnwidth]{fig19_twotarget.png}
-\caption{The predictor generalises across targets. (a) Actual single-grid
-transfer error vs the training-free prior-transfer score, for two targets
-(case1354, case300) and eleven grid--target pairs: a tight common line
-(Pearson $0.99$). (b) The same errors vs scale ratio---uncorrelated ($0.11$).
-Prior/regime alignment, not scale, governs which grids
-transfer.}\label{fig:twotarget}
+\caption{Two targets (case1354, case300), the eleven grid--target pairs of the first
+run, July 2026. (a) Transfer error from a single training grid against the
+training-free prior-transfer score (Pearson $0.99$). (b) The same errors against scale
+ratio (Pearson $0.11$). The title ``not scale'' is the July wording and too strong.
+Over all sources of one target, size has a rank correlation of $0.45$ on case1354,
+against $0.97$ for the prior score, and of $0.64$ on case300, the same as the prior
+score there.}\label{fig:twotarget}
 \end{figure}
 
 \subsection{Discussion}
@@ -738,7 +760,7 @@ only when the full limit check was run on the optimizer's own output.
 
 For the graph network the conclusion is narrower than we first drew it. Among networks
 with the same inputs, depth, a global channel and a prior help on larger grids. But the
-generator voltages are among the inputs, and on every grid tested a rule that uses them
+generator voltages are among the inputs, and on every new grid a rule that uses them
 without any training is better. The transfer results show which source grids
 resemble a target, not that the network should replace a power flow.
 
@@ -765,6 +787,12 @@ so the reported 90\% (preventive) and 100\% (corrective) on case39 used power th
 does not exist.
 \item \emph{Two outages on case39 were not real.} Rounding hid that they split the
 grid, and the security-constrained dispatch paid to avoid them.
+\item \emph{The solver of the secure programs, OSQP, ran out of iterations} on some
+points. Clarabel replaces it.
+\item \emph{The security methods were averaged over different numbers of points} (24, 19
+and 15). Now a point counts only if every method solves it, and failed cases are reported.
+\item \emph{The overload screen left out transformers} and started each outage from the
+one before. Transformer loading now counts, and every outage starts flat.
 \item \emph{Security counted overloads only,} and the secure dispatch was tested with
 voltage setpoints outside the band.
 \item \emph{case30 was called provably unsecurable.} The proof held only for ratings
@@ -772,10 +800,14 @@ cut by 10\%.
 \item \emph{Transfer to case39 was a single training.} Of five trainings of the physics GCN on
 new scenarios, none beats the role mean there.
 \item \emph{The voltage baselines ignored that the GNN receives $V_g$.} Rules that use
-it without training are better: on every grid tested, one of them has a lower error.
+it without training are better: on every new grid, one of them has a lower error.
 \item \emph{Generators without voltage control were marked as voltage-controlled}, with a
-voltage of zero, on the three largest grids. The effect on case300 was smaller than the
-spread between trainings.
+voltage of zero, on four grids (89, 200, 300 and 1354 buses). Their power was missing from
+the inputs, on the 89-bus grid 2{,}431\,MW or 30\% of the load. The effect on case300 was
+smaller than the spread between trainings.
+\item \emph{The 22 static generators of case24, which the OPF redispatches,} were missing as
+well. They now enter the transfer networks with each case's own output.
+\item \emph{The MLP was trained without a fixed seed.} It now has one.
 \item \emph{The source-selection file was a short test run.} It is replaced by a full run
 of every single training grid.
 \item \emph{``Regime, not scale''} was too strong, the advantage on the 1354-bus grid
@@ -789,7 +821,7 @@ PGLib-OPF~\cite{pglib}, would make the feasibility and security results stronger
 Speed-ups are measured against PYPOWER on small grids and one machine; it is not the
 fastest solver. The screening covers single line outages at normal ratings, not
 generator or transformer outages, and generator limits after an outage are only
-reported, not enforced. The security-constrained labels ignore voltage.
+reported, not enforced. The security-constrained labels ignore voltage and reactive power.
 The GNN is given the active powers and voltages of the optimal solution as input, which a
 dispatch model would have to provide first, and its results rest on one data seed and three to five training
 seeds. Published studies use far more samples and grids of thousands of buses.
@@ -799,8 +831,9 @@ We compared four surrogate families for AC-OPF on four grids by what an operator
 cost, every operating limit, security and the time of a usable dispatch. The cost is
 easy to copy, reactive limits are not, and with repair the gain in speed on small grids is
 modest. N-1 security has to be put into the labels: a security-constrained DC-OPF raises
-the share of outages without an overload on the 39-bus grid from 60\% to 80\%, and a
-surrogate trained on such labels keeps what its solver achieves. The next steps are test
+the share of outages without an overload on the 39-bus grid from 60\% to 80\%, for demand
+within 7\% of nominal, and a surrogate trained on such labels keeps what its solver
+achieves. That dispatch still breaks reactive limits. The next steps are test
 cases with real line ratings, loads that vary by area, labels that include voltage and
 reactive limits, and a graph network that does not receive the optimal voltages.
 
