@@ -134,40 +134,41 @@ def n1_security(n1):
     return fig
 
 
+def _survived(ax, names, thermal, network):
+    """Two bars per method: outages without an overload, and with voltages in band."""
+    for k, (values, label) in enumerate([(thermal, "no overload"), (network, "and voltages in band")]):
+        y = [i + (k - 0.5) * 0.36 for i in range(len(names))]
+        v = [100 * values[n] for n in names]
+        ax.barh(y, v, 0.33, label=label, color=sns.color_palette("colorblind")[k])
+        for a, b in zip(y, v):
+            ax.text(b + 1, a, f"{b:.0f}", va="center", fontsize=8.5)
+    ax.set_yticks(range(len(names)), names.values())
+    ax.set_xlim(0, 112)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("line outages survived (%)")
+
+
 def security_ladder(ladders):
-    names = {"optimum": "AC optimum", "secure_dc": "Secure DC dispatch,\nshipped voltages",
-             "secure_dc_v": "Secure DC dispatch,\nvoltages within limits",
-             "corrective": "Corrective\nsecure DC dispatch", "secure_dc_vq": "Voltages within limits\n+ voltage control"}
+    names = {"optimum": "AC optimum", "secure_dc": "Preventive,\nshipped voltages",
+             "secure_dc_v": "Preventive,\nvoltages within limits",
+             "secure_dc_vq": "Preventive\n+ voltage control", "corrective": "Corrective"}
     fig, axes = plt.subplots(1, len(ladders), figsize=(5.4 * len(ladders), 3.8), sharey=True, squeeze=False)
     for ax, lad in zip(axes[0], ladders):
-        for k, (col, label) in enumerate([("thermal", "no overload"), ("network", "and voltages in band")]):
-            y = [i + (k - 0.5) * 0.36 for i in range(len(names))]
-            v = [100 * lad["rows"][n][col] for n in names]
-            ax.barh(y, v, 0.33, label=label, color=sns.color_palette("colorblind")[[0, 1][k]])
-            for a, b in zip(y, v):
-                ax.text(b + 1, a, f"{b:.0f}", va="center", fontsize=8.5)
-        ax.set_yticks(range(len(names)), names.values())
-        ax.set_xlim(0, 112)
-        ax.grid(axis="y", visible=False)
-        ax.set_xlabel("line outages survived (%)")
+        _survived(ax, names, *({n: lad["rows"][n][c] for n in names} for c in ("thermal", "network")))
         ax.set_title(f"{lad['grid']}, {lad['operating_points']} operating points")
     axes[0][0].invert_yaxis()
-    axes[0][0].legend(loc="lower left", fontsize=8.5)
+    axes[0][0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.09), ncol=2, fontsize=8.5)
     return fig
 
 
 def learned_security(d):
-    names = {"base AC-OPF": "Plain AC-OPF", "surrogate(base)": "Model trained on it",
-             "SC-DCOPF solver": "Secure DC-OPF", "surrogate(SC)": "Model trained on it "}
-    fig, ax = plt.subplots(figsize=(5.8, 2.6))
-    v = [100 * d["thermal_n1"][k] for k in names]
-    ax.barh(list(names.values()), v, 0.6, color=[COLOR["linear"]] * 2 + [COLOR["xgboost"]] * 2)
-    for i, x in enumerate(v):
-        ax.text(x + 1, i, f"{x:.0f}%", va="center", fontsize=9)
+    names = {"base AC-OPF": "AC-OPF", "surrogate(base)": "Model trained on it",
+             "SC-DCOPF solver": "Secure DC-OPF", "surrogate(SC)": "Model trained on it"}
+    fig, ax = plt.subplots(figsize=(5.8, 3.2))
+    _survived(ax, names, d["thermal_n1"], d["network_n1"])
     ax.invert_yaxis()
-    ax.set_xlim(0, 108)
-    ax.grid(axis="y", visible=False)
-    ax.set_xlabel(f"{d['grid']}: line outages survived without overload (%)")
+    ax.set_title(f"{d['grid']}, {d['test_points']} test scenarios")
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8.5)
     return fig
 
 
