@@ -1,0 +1,42 @@
+{
+ "train": [
+  "case14",
+  "case30",
+  "case39"
+ ],
+ "test": "case118",
+ "seeds": 5,
+ "uses_vg": false,
+ "references": {
+  "role_mean": 14.2,
+  "copy_vg": 8.34,
+  "interpolate_vg": 5.34
+ },
+ "rows": {
+  "plain GCN": {
+   "mean": 60.7,
+   "std": 19.32,
+   "ensemble": 58.61
+  },
+  "physics GCN": {
+   "mean": 40.62,
+   "std": 13.41,
+   "ensemble": 38.87
+  },
+  "physics GCN + prior": {
+   "mean": 30.2,
+   "std": 2.09,
+   "ensemble": 28.01
+  },
+  "scale-robust GNN": {
+   "mean": 15.76,
+   "std": 3.52,
+   "ensemble": 11.86
+  },
+  "scale-robust + pos.enc.": {
+   "mean": 15.13,
+   "std": 1.53,
+   "ensemble": 12.48
+  }
+ }
+}

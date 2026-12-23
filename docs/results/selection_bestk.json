@@ -1,0 +1,280 @@
+{
+  "config": {
+    "seeds": 5,
+    "n_train": 180,
+    "n_target": 200,
+    "epochs": 150,
+    "kmax": 1,
+    "quick": false,
+    "grids": [
+      "case9",
+      "case14",
+      "case24",
+      "case30",
+      "case39",
+      "case89pegase",
+      "case118",
+      "case_illinois200",
+      "case300",
+      "case1354pegase"
+    ]
+  },
+  "regime": {
+    "case9": {
+      "vm_mean": 1.0268,
+      "vm_std": 0.026
+    },
+    "case14": {
+      "vm_mean": 1.0534,
+      "vm_std": 0.0226
+    },
+    "case24": {
+      "vm_mean": 1.049,
+      "vm_std": 0.041
+    },
+    "case30": {
+      "vm_mean": 1.0061,
+      "vm_std": 0.0207
+    },
+    "case39": {
+      "vm_mean": 1.0707,
+      "vm_std": 0.0254
+    },
+    "case89pegase": {
+      "vm_mean": 1.0452,
+      "vm_std": 0.0255
+    },
+    "case118": {
+      "vm_mean": 1.0699,
+      "vm_std": 0.0209
+    },
+    "case_illinois200": {
+      "vm_mean": 1.0642,
+      "vm_std": 0.0159
+    },
+    "case300": {
+      "vm_mean": 1.05,
+      "vm_std": 0.034
+    },
+    "case1354pegase": {
+      "vm_mean": 1.0761,
+      "vm_std": 0.0213
+    }
+  },
+  "targets": {
+    "case118": {
+      "references": {
+        "role_mean": 25.81,
+        "copy_vg": 16.69,
+        "interpolate_vg": 5.16
+      },
+      "n_sources": 6,
+      "best_single": 18.37,
+      "single_source_error": {
+        "case9": 29.29,
+        "case14": 30.84,
+        "case24": 43.67,
+        "case30": 50.28,
+        "case39": 18.37,
+        "case89pegase": 18.48
+      },
+      "single_source_score": {
+        "case9": 37.02,
+        "case14": 22.69,
+        "case24": 27.84,
+        "case30": 55.83,
+        "case39": 15.81,
+        "case89pegase": 25.05
+      },
+      "single_source_prior_error": {
+        "case9": 37.27,
+        "case14": 22.92,
+        "case24": 28.12,
+        "case30": 56.09,
+        "case39": 15.74,
+        "case89pegase": 25.33
+      },
+      "bestk": {
+        "1": {
+          "score": 18.37,
+          "size": 18.48,
+          "random": 37.44,
+          "oracle": 18.37,
+          "regret_score": 0.0,
+          "regret_size": 0.11,
+          "score_set": [
+            "case39"
+          ],
+          "size_set": [
+            "case89pegase"
+          ]
+        }
+      }
+    },
+    "case_illinois200": {
+      "references": {
+        "role_mean": 13.08,
+        "copy_vg": 9.32,
+        "interpolate_vg": 18.73
+      },
+      "n_sources": 7,
+      "best_single": 11.33,
+      "single_source_error": {
+        "case9": 37.34,
+        "case14": 11.33,
+        "case24": 50.16,
+        "case30": 67.74,
+        "case39": 17.79,
+        "case89pegase": 17.06,
+        "case118": 12.98
+      },
+      "single_source_score": {
+        "case9": 36.4,
+        "case14": 14.43,
+        "case24": 25.47,
+        "case30": 57.67,
+        "case39": 16.71,
+        "case89pegase": 18.43,
+        "case118": 12.73
+      },
+      "single_source_prior_error": {
+        "case9": 36.13,
+        "case14": 13.99,
+        "case24": 25.4,
+        "case30": 57.4,
+        "case39": 16.45,
+        "case89pegase": 18.11,
+        "case118": 12.4
+      },
+      "bestk": {
+        "1": {
+          "score": 12.98,
+          "size": 12.98,
+          "random": 50.84,
+          "oracle": 11.33,
+          "regret_score": 1.66,
+          "regret_size": 1.66,
+          "score_set": [
+            "case118"
+          ],
+          "size_set": [
+            "case118"
+          ]
+        }
+      }
+    },
+    "case300": {
+      "references": {
+        "role_mean": 25.62,
+        "copy_vg": 20.1,
+        "interpolate_vg": 23.28
+      },
+      "n_sources": 8,
+      "best_single": 26.92,
+      "single_source_error": {
+        "case9": 30.88,
+        "case14": 29.01,
+        "case24": 49.72,
+        "case30": 49.38,
+        "case39": 33.09,
+        "case89pegase": 26.92,
+        "case118": 30.16,
+        "case_illinois200": 27.55
+      },
+      "single_source_score": {
+        "case9": 31.56,
+        "case14": 26.78,
+        "case24": 26.95,
+        "case30": 46.09,
+        "case39": 33.48,
+        "case89pegase": 26.26,
+        "case118": 30.41,
+        "case_illinois200": 26.96
+      },
+      "single_source_prior_error": {
+        "case9": 31.43,
+        "case14": 26.54,
+        "case24": 26.69,
+        "case30": 46.25,
+        "case39": 33.03,
+        "case89pegase": 26.04,
+        "case118": 29.99,
+        "case_illinois200": 26.52
+      },
+      "bestk": {
+        "1": {
+          "score": 26.92,
+          "size": 27.55,
+          "random": 37.54,
+          "oracle": 26.92,
+          "regret_score": 0.0,
+          "regret_size": 0.63,
+          "score_set": [
+            "case89pegase"
+          ],
+          "size_set": [
+            "case_illinois200"
+          ]
+        }
+      }
+    },
+    "case1354pegase": {
+      "references": {
+        "role_mean": 27.41,
+        "copy_vg": 23.76,
+        "interpolate_vg": 9.56
+      },
+      "n_sources": 9,
+      "best_single": 18.81,
+      "single_source_error": {
+        "case9": 50.02,
+        "case14": 27.07,
+        "case24": 55.39,
+        "case30": 76.95,
+        "case39": 22.25,
+        "case89pegase": 28.83,
+        "case118": 18.81,
+        "case_illinois200": 21.6,
+        "case300": 33.38
+      },
+      "single_source_score": {
+        "case9": 49.48,
+        "case14": 28.9,
+        "case24": 40.29,
+        "case30": 69.94,
+        "case39": 18.01,
+        "case89pegase": 33.33,
+        "case118": 19.26,
+        "case_illinois200": 21.81,
+        "case300": 31.92
+      },
+      "single_source_prior_error": {
+        "case9": 48.61,
+        "case14": 28.25,
+        "case24": 39.64,
+        "case30": 68.93,
+        "case39": 18.1,
+        "case89pegase": 32.64,
+        "case118": 19.17,
+        "case_illinois200": 21.61,
+        "case300": 31.35
+      },
+      "bestk": {
+        "1": {
+          "score": 22.25,
+          "size": 33.38,
+          "random": 21.1,
+          "oracle": 18.81,
+          "regret_score": 3.44,
+          "regret_size": 14.57,
+          "score_set": [
+            "case39"
+          ],
+          "size_set": [
+            "case300"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -40,5 +40,43 @@
     "regime_spearman": 0.929,
     "regime_given_size": 0.913,
     "size_given_regime": 0.849
+  },
+  "selection_study": {
+    "pairs": 30,
+    "targets": {
+      "case118": {
+        "sources": 6,
+        "regime_spearman": 0.714,
+        "prior_spearman": 0.714,
+        "size_spearman": 0.371
+      },
+      "case_illinois200": {
+        "sources": 7,
+        "regime_spearman": 0.786,
+        "prior_spearman": 0.893,
+        "size_spearman": 0.25
+      },
+      "case300": {
+        "sources": 8,
+        "regime_spearman": 0.048,
+        "prior_spearman": 0.595,
+        "size_spearman": 0.452
+      },
+      "case1354pegase": {
+        "sources": 9,
+        "regime_spearman": 0.967,
+        "prior_spearman": 0.917,
+        "size_spearman": 0.467
+      }
+    },
+    "within_target_pearson": {
+      "regime": 0.798,
+      "prior": 0.876,
+      "size": 0.369
+    },
+    "regime_given_size": 0.783,
+    "size_given_regime": 0.281,
+    "trained_worse_than_start": 20,
+    "mean_change_from_start_mpu": 3.21
   }
 }

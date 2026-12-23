@@ -30,11 +30,14 @@ predicts it nearly as well given regime ($0.85$), and in 24 of the 30 pairs
 training leaves the surrogate \emph{worse} than the prior it starts from. Used as a
 selection \emph{procedure} on a disjoint probe set, the score picks a source within
 $3.6$ mpu of the best on the two targets first examined, where picking by size
-loses $15.6$ mpu on the 1354-bus target and nothing on the 300-bus target.
+loses $15.6$ mpu on the 1354-bus target and nothing on the 300-bus target. A repeat on
+new scenarios with corrected code, on all four targets, agrees in direction with weaker
+correlations ($0.80$ for regime, $0.37$ for scale): the score loses at most $3.4$ mpu,
+size up to $14.6$.
 \textbf{The surrogate is not a useful voltage predictor.} Its inputs include the
-optimal generator voltages. Copying them to the generator buses and filling in the
-rest from the neighbours, with no training, gives a lower error than the
-network on @@COPYWHERE@@. The surrogate beats a role-mean baseline at $3\times$
+optimal generator voltages. On every target a rule that uses them with no training has
+a lower error: copying them to the generator buses on the 200- and 300-bus grids,
+and also interpolating the other buses from them on the 118- and 1354-bus grids. The surrogate beats a role-mean baseline at $3\times$
 scale and is level with it at $6.8\times$. We therefore read the results as a study
 of which source grids carry over, not as evidence that the surrogate should be used.
 \end{abstract}
@@ -66,7 +69,7 @@ target fixed effects over four targets (\S\ref{sec:regime}), with a prior-free
 control in which scale matters as well.
 \item \textbf{A source-selection procedure with honest bounds}
 (\S\ref{sec:select}): evaluated on a disjoint probe set, regime scoring has low
-regret on two targets and avoids the one large failure of size-based selection; a
+regret on four targets and avoids the one large failure of size-based selection; a
 single probe snapshot does not reliably pick the single best source.
 \item \textbf{Negative results and calibration:} a rule without training beats the
 surrogate because of what its inputs contain (\S\ref{sec:inputs}); parity (not a
@@ -134,7 +137,9 @@ $[0.85,0.97]$), but at $6.8\times$ (case1354) the gap is $+0.03$, CI $[-0.00,0.0
 bootstrap shows it was within noise once the baseline is well estimated.) These
 intervals cover the choice of evaluation scenarios only. They hold the trained
 networks fixed, so they say nothing about other training seeds or other training
-data: @@RERUNH@@ Two facts
+data: a repeat on new scenarios (December 2026, five seeds) puts the case118 ensemble at
+$12.4$ against a baseline of $14.2$ and the case300 ensemble at $25.7$ against $26.1$, while a
+\emph{single} network does not beat the baseline on either ($17.1\pm3.9$ and $26.1\pm0.5$). Two facts
 explain the shrinking margins: growing the largest source from 30 to 200 buses
 lowers case300 transfer error at every step (Fig.~\ref{fig:ladder}; each step
 adds a grid and with it scenarios and a different voltage regime, so the steps do
@@ -151,9 +156,25 @@ without any training use this. \emph{Copy} takes the prior everywhere and
 overwrites the generator buses with $V_g$. \emph{Interpolate} then fills each load
 bus with the susceptance-weighted average of its neighbours, solved for the whole
 grid at once. Table~\ref{tab:inputs} compares them with the ensemble, trained
-again in December 2026 with and without $V_g$ among its inputs. @@INPUTSTEXT@@
+again in December 2026 with and without $V_g$ among its inputs. Both rules have a lower error than
+the ensemble on every test in the table. Taking $V_g$ away from the network hardly changes its error, so
+it does not exploit that input: training moves the generator buses away from an answer that was given.
+With all four inputs known, an ordinary AC power flow returns the voltages exactly.
+The comparison of source grids below is not affected, because every surrogate in it receives the same inputs.
 
-@@INPUTSTABLE@@
+\begin{table}[t]\centering
+\caption{Voltage error (MAE, mpu) of the baselines and of the ensemble, with and without $V_g$ among its inputs. December 2026 runs, five training seeds.}\label{tab:inputs}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrrr}
+\toprule
+Test & Training grids & Role & Copy & Interp. & GNN & GNN, no $V_g$\\
+\midrule
+case118 & 14/30/39 & 14.2 & 8.3 & \textbf{5.3} & 12.4 & 12.5\\
+case300 & 14/30/39 & 28.2 & \textbf{20.9} & 23.1 & 29.9 & 30.5\\
+case300 & 14/30/39/118/200 & 26.1 & \textbf{20.5} & 23.1 & 25.7 & 25.7\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.60\columnwidth]{fig_headline_ci.png}
@@ -246,7 +267,18 @@ $3.47$ mpu; Fig.~\ref{fig:select}b), but the probability of picking the exact be
 source is low ($\approx0.10$) because the top sources are often near-tied---so we
 report regret, not best-pick, as the operational quantity.
 
-@@SELECTION@@
+\textbf{All four targets, one source at a time (December 2026).} We repeated the single-source
+study on new scenarios, with corrected bus flags and five seeds, for case118, ACTIVSg-200, case300 and
+case1354 (\texttt{docs/results/selection\_bestk.json}). In that order, the source picked by the score is
+$0.0$, $1.7$, $0.0$ and $3.4$ mpu worse than the best one, the largest source $0.1$, $1.7$, $0.6$ and $14.6$, and the average
+source $13.5$, $19.3$, $7.7$ and $18.3$. So on three targets the score and size lead to similar results, and on case1354
+size fails and the score does not. The score finds the best source twice, the second best once and the
+third best once. The within-target correlations are weaker than in July: Pearson $0.80$ for regime,
+$0.88$ for the prior score and $0.37$ for scale, and training ends worse than the prior in 20 of 30 pairs.
+Rules that use $V_g$ are again better than the best single-source network: copying on ACTIVSg-200
+($9.3$ against $11.3$) and case300 ($20.1$ against $26.9$), interpolating on case118 ($5.2$ against $18.4$) and
+case1354 ($9.6$ against $18.8$).
+\emph{Combinations of source grids were not run again with the corrected code, so we claim nothing about them.}
 
 \section{How cheap can scoring be? One solve, and an OPF-free ceiling}\label{sec:cheap}
 The score needs some target OPF solutions. Scoring on $k$ target snapshots, the
@@ -278,7 +310,7 @@ resistance-weighted operator plus a per-operator attention gate. It did not help
 epochs; we do not compare against foundation-model surrogates
 \citep{lumina2026,gridsfm2026}, a different regime and not our claim. In-grid
 oracles are correspondingly loose. The networks in Table~\ref{tab:inputs} and in
-\S\ref{sec:select} were trained again in December 2026 with corrected bus flags;
+the four-target repeat of \S\ref{sec:select} were trained again in December 2026 with corrected bus flags;
 all other results are the July 2026 runs, in which generators without voltage
 control were marked as generator buses with a voltage of zero on three grids
 (case300, ACTIVSg-200, case1354). Correcting this moved the case300 ensemble by
@@ -304,8 +336,8 @@ $0.91$ (target-clustered CI $[0.79,0.98]$) while scale is weaker. Without the
 model's voltage prior the regime effect remains, and scale matters as well. As a
 procedure, a one-solve regime score picked sources with low regret on the targets
 tested, though it does not reliably identify the single best near-tied source.
-The surrogate itself is not competitive: a rule that copies its generator-voltage
-input and interpolates is better on most targets. We report the other
+The surrogate itself is not competitive: on every target a rule that copies or
+interpolates its generator-voltage input is better. We report the other
 boundaries---parity at $6.8\times$, an OPF-free proxy ceiling, prior dominance on
 hard targets---and hope the testbed lowers the
 barrier to this analysis for groups without large-scale infrastructure.
@@ -318,9 +350,9 @@ baselines, a smoke test, and per-grid feasibility relaxations
 selection study (12, \texttt{make transfer}) and the correlation statistics (15).
 The raw results of every run are in \texttt{docs/results}, with a note on the origin
 of each file. Three things cannot be repeated from the repository as they were: the
-scripts of the July 2026 power-flow proxy study (\S\ref{sec:cheap}) and of the figures other than
-Fig.~\ref{fig:ablation} were not kept, only their result files, and the July
-2026 training data were not kept, so a rerun draws new scenarios.
+scripts of the July 2026 power-flow proxy study (\S\ref{sec:cheap}) and of the figures in
+this paper were not kept, only their result files, and the July 2026 training data were
+not kept, so a rerun draws new scenarios.
 Appendix~\ref{app:details} gives full experimental details; fixed seeds are used
 throughout.
 
@@ -352,7 +384,9 @@ role-mean prior on target probe scenarios.
 Figure~\ref{fig:ablation} shows that plain and susceptance-only GCNs do worse than
 the baseline out-of-scale; adding the residual prior, global channel, multi-hop
 reach, and positional encoding each helps, and only the full combination beats the
-baseline (as an ensemble). A depth sweep shows the susceptance GCN improving with
+baseline (as an ensemble). These are July 2026 runs with three to five seeds, too few
+to settle small differences: in the December 2026 runs the model \emph{without} the
+positional encoding is slightly better (ensemble $11.4$ against $12.4$\,mpu). A depth sweep shows the susceptance GCN improving with
 depth but never crossing the baseline. None of these components is novel; the figure
 documents the minimal reference used in the main text.
 \begin{figure}[h]\centering

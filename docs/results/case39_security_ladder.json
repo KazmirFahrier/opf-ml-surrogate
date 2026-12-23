@@ -1,0 +1,1265 @@
+{
+ "grid": "case39",
+ "margin": 0.9,
+ "spread": 0.07,
+ "seed": 21,
+ "operating_points": 23,
+ "skipped": [
+  "preventive QP not solved"
+ ],
+ "rows": {
+  "optimum": {
+   "cost": 42085.50476375527,
+   "base_voltage_violations": 0.0,
+   "base_reactive_mvar": 0.0,
+   "base_slack_mw": 1.9334092801569646e-05,
+   "thermal": 0.5994729907773385,
+   "network": 0.43741765480895917,
+   "all_limits": 0.007905138339920948,
+   "n": 33.0,
+   "extra_cost_pct": 0.0
+  },
+  "secure_dc": {
+   "cost": 45740.91852513598,
+   "base_voltage_violations": 1.0,
+   "base_reactive_mvar": 6.594975648892978,
+   "base_slack_mw": 0.0,
+   "thermal": 0.7984189723320156,
+   "network": 0.0,
+   "all_limits": 0.0,
+   "n": 33.0,
+   "extra_cost_pct": 8.685683543301149
+  },
+  "secure_dc_v": {
+   "cost": 45741.23187735194,
+   "base_voltage_violations": 0.0,
+   "base_reactive_mvar": 6.715964654861063,
+   "base_slack_mw": 0.0,
+   "thermal": 0.7984189723320156,
+   "network": 0.6996047430830039,
+   "all_limits": 0.09749670619235835,
+   "n": 33.0,
+   "extra_cost_pct": 8.686428104208076
+  },
+  "corrective": {
+   "cost": 42627.25115982482,
+   "base_voltage_violations": 0.0,
+   "base_reactive_mvar": 3.9316003319677293,
+   "base_slack_mw": 0.0,
+   "thermal": 0.9367588932806324,
+   "network": 0.8484848484848485,
+   "all_limits": 0.28194993412384717,
+   "n": 33.0,
+   "extra_cost_pct": 1.287251748816165
+  },
+  "secure_dc_vq": {
+   "cost": 45741.23187735194,
+   "base_voltage_violations": 0.0,
+   "base_reactive_mvar": 6.715964654861063,
+   "base_slack_mw": 0.0,
+   "thermal": 0.7984189723320156,
+   "network": 0.7931488801054015,
+   "all_limits": NaN,
+   "n": 33.0,
+   "extra_cost_pct": 8.686428104208076
+  }
+ },
+ "points": [
+  {
+   "optimum": {
+    "cost": 45312.905456217966,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 48392.09788112567,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 5.232923532620191,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 48392.450177573926,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 5.767018643370022,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.6060606060606061,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 48392.450177573926,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 5.767018643370022,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.696969696969697,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 46216.57824770811,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 7.18288526628325,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 42401.87749459235,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 46029.6252045459,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 1.7063264661010749,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8181818181818182,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 46029.96290091777,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.23797717529456,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8181818181818182,
+    "network": 0.696969696969697,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 46029.96290091777,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.23797717529456,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8181818181818182,
+    "network": 0.8181818181818182,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 42550.598927075895,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 4.379712187289414,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9696969696969697,
+    "network": 0.8484848484848485,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 44730.99276195295,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.00012117227538510633,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 47870.99099835084,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 4.7886461598742756,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 47871.34142997258,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 5.322031643467369,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.6060606060606061,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 47871.34142997258,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 5.322031643467369,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.696969696969697,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 45463.314271349875,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 6.886767319306983,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 36845.99336266105,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.45454545454545453,
+    "all_limits": 0.030303030303030304,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 41768.85101048427,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 14.444199435572887,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 41769.10265230066,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 14.084359783973893,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.7878787878787878,
+    "all_limits": 0.09090909090909091,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 41769.10265230066,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 14.084359783973893,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.9393939393939394,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 36864.39189900296,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9393939393939394,
+    "all_limits": 0.7575757575757576,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 43812.589972233036,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 47069.31566517336,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 1.012412406039914,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7272727272727273,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 47069.66211107997,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 1.5449288807412813,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7272727272727273,
+    "network": 0.6363636363636364,
+    "all_limits": 0.030303030303030304,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 47069.66211107997,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 1.5449288807412813,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7272727272727273,
+    "network": 0.7272727272727273,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 44161.36289582837,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.9785869353631256,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.8484848484848485,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 47475.158485848515,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.48484848484848486,
+    "network": 0.3333333333333333,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 50087.84437464781,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 7.544567733366961,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 50088.18930351875,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 8.078615199608322,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.5454545454545454,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 50088.18930351875,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 8.078615199608322,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.6060606060606061,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 49891.69968477521,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 8.129115798766207,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.5757575757575758,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 40973.41861866638,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 44721.98140422429,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 2.6640693841001317,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 44722.312531468306,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.296547213090563,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.7272727272727273,
+    "all_limits": 0.36363636363636365,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 44722.312531468306,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.296547213090563,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.8484848484848485,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 41049.789820309205,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.6921257630374669,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.8787878787878788,
+    "all_limits": 0.21212121212121213,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 37134.94656213308,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.45454545454545453,
+    "all_limits": 0.030303030303030304,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 42052.32933397873,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 11.814057954485063,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 42052.57480033314,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 11.454226657974594,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.09090909090909091,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 42052.57480033314,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 11.454226657974594,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.9090909090909091,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 37155.335815948834,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9393939393939394,
+    "all_limits": 0.7575757575757576,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 47176.11652151686,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 3.1011191481411515e-05,
+    "thermal": 0.48484848484848486,
+    "network": 0.3333333333333333,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 49943.119913526265,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 11.134640651022977,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6666666666666666,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 49943.47252671762,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 11.669820351862796,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6666666666666666,
+    "network": 0.5757575757575758,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 49943.47252671762,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 11.669820351862796,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6666666666666666,
+    "network": 0.6363636363636364,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 49446.248490009966,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 11.799561415189402,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7272727272727273,
+    "network": 0.6363636363636364,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 44544.442616379616,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 47738.45323198592,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 6.334822508179769,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 47738.805842367095,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 6.868692044510254,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.6060606060606061,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 47738.805842367095,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 6.868692044510254,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.696969696969697,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 45213.77246251762,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 8.144798216939876,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.8484848484848485,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 38330.428875307516,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.45454545454545453,
+    "all_limits": 0.030303030303030304,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 42669.95800041038,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 8.938464098982385,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 42670.208437006775,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 8.57782230856285,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.15151515151515152,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 42670.208437006775,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 8.57782230856285,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.9090909090909091,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 38361.213903287105,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9393939393939394,
+    "all_limits": 0.7878787878787878,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 43440.81303645409,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 46899.328105756744,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 4.194761735744919,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7575757575757576,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 46899.6769556786,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 4.728054937671459,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7575757575757576,
+    "network": 0.6666666666666666,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 46899.6769556786,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 4.728054937671459,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7575757575757576,
+    "network": 0.7575757575757576,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 43803.20846276264,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 6.326643019951433,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.8484848484848485,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 38882.812689310835,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 42944.20245746323,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 8.320335162737656,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 42944.46073359478,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 7.9588264255247285,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.15151515151515152,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 42944.46073359478,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 7.9588264255247285,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.9090909090909091,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 38920.11804387562,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9393939393939394,
+    "all_limits": 0.7575757575757576,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 45669.35849517441,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0002518917544875876,
+    "thermal": 0.5454545454545454,
+    "network": 0.3939393939393939,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 48671.92361279917,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 8.634402912634215,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 48672.272682097944,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 9.16876987490204,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.6060606060606061,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 48672.272682097944,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 9.16876987490204,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.6666666666666666,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 46729.968422880615,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 10.360668993248169,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 44421.48906472007,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 47598.593137917385,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 2.7074459018568575,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 47598.945807039716,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 3.2406720420263753,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.6060606060606061,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 47598.945807039716,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 3.2406720420263753,
+    "base_slack_mw": 0.0,
+    "thermal": 0.696969696969697,
+    "network": 0.696969696969697,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 44929.71974472896,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 4.576440276241129,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.8484848484848485,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 38779.919204986516,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 43020.686579387475,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 7.32275613075013,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 43020.93618064617,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 6.961777305471453,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.15151515151515152,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 43020.93618064617,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 6.961777305471453,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.9090909090909091,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 38815.472201896715,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9393939393939394,
+    "all_limits": 0.7575757575757576,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 38449.54125430817,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.45454545454545453,
+    "all_limits": 0.030303030303030304,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 42688.12864458091,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 7.883814190305448,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 42688.383407567024,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 7.522476302867691,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.7878787878787878,
+    "all_limits": 0.12121212121212122,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 42688.383407567024,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 7.522476302867691,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.9090909090909091,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 38482.03587349315,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9090909090909091,
+    "all_limits": 0.7272727272727273,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 47483.95210305822,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 4.0608913081996434e-05,
+    "thermal": 0.48484848484848486,
+    "network": 0.3333333333333333,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 50104.06659732653,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 11.666267810115897,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 50104.41499943906,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 12.201244052813507,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.5454545454545454,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 50104.41499943906,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 12.201244052813507,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.6060606060606061,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 49719.20157477376,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 12.310106604979467,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7272727272727273,
+    "network": 0.6363636363636364,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 40013.92529671287,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6363636363636364,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 43836.72659090299,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 4.720875014497874,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 43837.00991166425,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 4.357310031861176,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.8181818181818182,
+    "all_limits": 0.2727272727272727,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 43837.00991166425,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 4.357310031861176,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9090909090909091,
+    "network": 0.9090909090909091,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 40065.652242804215,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9090909090909091,
+    "all_limits": 0.6666666666666666,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 41106.58398809489,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 44832.1355241189,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 3.1555481923364477,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 44832.459622316135,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.7887624653421215,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.7878787878787878,
+    "all_limits": 0.30303030303030304,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 44832.459622316135,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.7887624653421215,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.8484848484848485,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 41177.79799266797,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 1.2871996510185966,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9090909090909091,
+    "all_limits": 0.15151515151515152,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 43799.327111213235,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 47128.006093753946,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 1.9297682121278967,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7575757575757576,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 47128.35878827767,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.4629580646255533,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7575757575757576,
+    "network": 0.6666666666666666,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 47128.35878827767,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 2.4629580646255533,
+    "base_slack_mw": 0.0,
+    "thermal": 0.7575757575757576,
+    "network": 0.7575757575757576,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 44140.26878156907,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 3.8286706885155297,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.8484848484848485,
+    "all_limits": 0.0,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 40823.29735580853,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6060606060606061,
+    "network": 0.45454545454545453,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 44748.19031693484,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 44748.513667621046,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.7575757575757576,
+    "all_limits": 0.42424242424242425,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 44748.513667621046,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.8484848484848485,
+    "network": 0.8484848484848485,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 40896.090286045044,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 1.5435254991277247,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.8787878787878788,
+    "all_limits": 0.15151515151515152,
+    "n": 33
+   }
+  },
+  {
+   "optimum": {
+    "cost": 36356.71923902003,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 0.6666666666666666,
+    "network": 0.48484848484848486,
+    "all_limits": 0.06060606060606061,
+    "n": 33
+   },
+   "secure_dc": {
+    "cost": 41224.57139873191,
+    "base_voltage_violations": 1,
+    "base_reactive_mvar": 15.533334331085541,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.0,
+    "all_limits": 0.0,
+    "n": 33
+   },
+   "secure_dc_v": {
+    "cost": 41224.81770989546,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 15.174295656241851,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.7878787878787878,
+    "all_limits": 0.09090909090909091,
+    "n": 33
+   },
+   "secure_dc_vq": {
+    "cost": 41224.81770989546,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 15.174295656241851,
+    "base_slack_mw": 0.0,
+    "thermal": 0.9393939393939394,
+    "network": 0.9393939393939394,
+    "all_limits": NaN,
+    "n": 33
+   },
+   "corrective": {
+    "cost": 36372.93663065972,
+    "base_voltage_violations": 0,
+    "base_reactive_mvar": 0.0,
+    "base_slack_mw": 0.0,
+    "thermal": 1.0,
+    "network": 0.9393939393939394,
+    "all_limits": 0.7575757575757576,
+    "n": 33
+   }
+  }
+ ]
+}

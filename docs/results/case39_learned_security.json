@@ -1,0 +1,19 @@
+{
+ "grid": "case39",
+ "labels": 1164,
+ "asked": 1300,
+ "test_points": 60,
+ "margin": 0.9,
+ "thermal_n1": {
+  "base AC-OPF": 0.681313131313131,
+  "SC-DCOPF solver": 0.9060606060606056,
+  "surrogate(base)": 0.6914141414141408,
+  "surrogate(SC)": 0.9035353535353531
+ },
+ "network_n1": {
+  "base AC-OPF": 0.3914141414141415,
+  "SC-DCOPF solver": 0.5045454545454545,
+  "surrogate(base)": 0.3984848484848485,
+  "surrogate(SC)": 0.5121212121212121
+ }
+}
