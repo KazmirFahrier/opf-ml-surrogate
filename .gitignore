@@ -1,5 +1,6 @@
 # Data + artifacts (regenerate with the scripts)
 data/
+data_wideband/
 artifacts/
 artifacts_test/
 *.parquet

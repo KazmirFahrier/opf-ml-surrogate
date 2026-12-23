@@ -1,14 +1,22 @@
 #!/usr/bin/env python
-"""Step 5 -- cross-grid figures for the paper.
+"""Step 5 -- the figures of the README and the papers.
 
-Reads every artifacts/results/<grid>_<target>_results.csv produced by
-03_evaluate.py, concatenates them, and renders the grouped-bar and
-speed/accuracy figures used in the paper. Run after evaluating each grid.
+Reads what the other scripts wrote to artifacts/results and draws every figure
+whose input is there. Figures without input are skipped, and named.
 
     python scripts/05_paper_figures.py
+
+fig2_accuracy           models and simple references   (03, 13)
+fig3_optimality_gap     cost gap                       (03)
+fig4_violation_rate     network limits, all limits     (03, 13)
+fig5_speed_accuracy     whole-chain speed-up           (03)
+fig8_n1_security        paired N-1 difference          (06)
+fig9_security_ladder    every security method          (14)
+fig10_mlsc              learned secure dispatch        (08)
+fig14_scale             networks and voltage rules     (10, 11)
 """
 import argparse
-import glob
+import json
 from pathlib import Path
 
 import _bootstrap  # noqa: F401
@@ -21,90 +29,210 @@ from matplotlib.lines import Line2D
 
 from opfml.utils import load_config
 
-sns.set_theme(context="paper", style="whitegrid", palette="colorblind", font_scale=1.15)
+sns.set_theme(context="paper", style="whitegrid", palette="colorblind", font_scale=1.1)
 plt.rcParams.update({"figure.dpi": 120, "savefig.bbox": "tight"})
 
-MODEL_ORDER = ["linear", "random_forest", "xgboost", "mlp"]
-LABEL = {"linear": "Linear", "random_forest": "Random Forest", "xgboost": "XGBoost", "mlp": "MLP"}
+GRIDS = ["case14", "case30", "case39", "case57", "case118"]
+LABEL = {"linear": "Linear", "random_forest": "Random forest", "xgboost": "XGBoost", "mlp": "Neural network",
+         "total_demand": "Total demand only", "xgboost_total": "XGBoost + total demand"}
+MODELS = ["linear", "random_forest", "xgboost", "mlp"]
+COLOR = dict(zip([*MODELS, "total_demand", "xgboost_total"], sns.color_palette("colorblind", 6)))
+MARKER = {"case14": "o", "case30": "s", "case39": "P", "case57": "D", "case118": "^"}
 
 
-def _save(fig, out_dir, name):
-    Path(out_dir).mkdir(parents=True, exist_ok=True)
-    for ext in ("png", "pdf"):
-        fig.savefig(Path(out_dir) / f"{name}.{ext}", dpi=300)
-    plt.close(fig)
-    print("wrote", name)
+def _tables(folder, target, kind):
+    """All <grid>_<target>_<kind>.csv files as one table, or None."""
+    files = [folder / f"{g}_{target}_{kind}.csv" for g in GRIDS]
+    parts = [pd.read_csv(f).assign(grid=f.name.split("_")[0]) for f in files if f.exists()]
+    return pd.concat(parts, ignore_index=True) if parts else None
+
+
+def _json(folder, name):
+    path = folder / f"{name}.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _bars(ax, d, value, models, label=True):
+    """Grouped bars: one group per grid, one colour per model."""
+    grids = [g for g in GRIDS if g in set(d["grid"])]
+    width = 0.8 / len(models)
+    for k, m in enumerate(models):
+        y = [d.loc[(d["grid"] == g) & (d["model"] == m), value].mean() for g in grids]
+        x = [i + (k - (len(models) - 1) / 2) * width for i in range(len(grids))]
+        ax.bar(x, y, width * 0.92, color=COLOR[m], label=LABEL[m] if label else None)
+    ax.set_xticks(range(len(grids)), grids)
+    ax.grid(axis="x", visible=False)
+
+
+def accuracy(res, base):
+    both = pd.concat([res, base], ignore_index=True)
+    fig, ax = plt.subplots(figsize=(7.2, 3.8))
+    _bars(ax, both, "mae_pg", [*MODELS, "total_demand", "xgboost_total"])
+    ax.set_yscale("log")
+    ax.set_ylabel("error of generator power (MW, log scale)")
+    ax.legend(ncol=2, fontsize=8.5)
+    return fig
+
+
+def optimality_gap(res, base):
+    fig, ax = plt.subplots(figsize=(6.6, 3.8))
+    _bars(ax, res, "opt_gap_mean_pct", MODELS)
+    ax.axhline(0, color="k", lw=0.8)
+    ax.set_ylabel("mean cost gap to AC-OPF (%)")
+    ax.set_title("Below zero means that a limit was broken")
+    ax.legend(ncol=2, fontsize=9)
+    return fig
+
+
+def violation_rate(res, base):
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.8), sharey=True)
+    for ax, (col, title) in zip(axes, [("violation_rate_network", "Voltage or loading"),
+                                       ("violation_rate", "Any limit, generators included")]):
+        _bars(ax, res.assign(**{col: 100 * res[col]}), col, MODELS, label=ax is axes[0])
+        ax.set_title(title)
+        ax.set_ylim(0, 105)
+    axes[0].set_ylabel("test cases with a violation (%)")
+    axes[0].legend(fontsize=9)
+    return fig
+
+
+def speed_accuracy(res, base):
+    fig, ax = plt.subplots(figsize=(7.0, 4.0))
+    for _, r in res.iterrows():
+        ax.scatter(r["speedup_chain_x"], r["mae_pg"], marker=MARKER[r["grid"]], color=COLOR[r["model"]],
+                   s=95, edgecolor="k", linewidth=0.5, zorder=3)
+    ax.axvline(1, color="k", lw=0.8, ls="--")
+    ax.set_yscale("log")
+    ax.set_xlabel("speed-up of the whole chain over the AC-OPF solver (x)")
+    ax.set_ylabel("error of generator power (MW, log scale)")
+    grids = [g for g in GRIDS if g in set(res["grid"])]
+    first = ax.legend(handles=[Line2D([], [], marker=MARKER[g], ls="", color="#555", label=g) for g in grids],
+                      title="grid", loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=9)
+    ax.add_artist(first)
+    ax.legend(handles=[Line2D([], [], marker="o", ls="", color=COLOR[m], label=LABEL[m]) for m in MODELS],
+              title="model", loc="upper left", bbox_to_anchor=(1.01, 0.5), fontsize=9)
+    return fig
+
+
+def n1_security(n1):
+    fig, ax = plt.subplots(figsize=(6.8, 3.8))
+    grids = [g for g in GRIDS if g in set(n1["grid"])]
+    for k, m in enumerate(MODELS):
+        for i, g in enumerate(grids):
+            r = n1[(n1["grid"] == g) & (n1["model"] == m)]
+            if len(r):
+                r = 100 * r.iloc[0][["n1_gap", "n1_gap_low", "n1_gap_high"]].astype(float)
+                x = i + (k - 1.5) * 0.18
+                ax.plot([x, x], [-r["n1_gap_high"], -r["n1_gap_low"]], color=COLOR[m], lw=2)
+                ax.plot(x, -r["n1_gap"], "o", color=COLOR[m], label=LABEL[m] if i == 0 else None)
+    ax.axhline(0, color="k", lw=0.8)
+    ax.set_xticks(range(len(grids)),
+                  [f"{g}\noptimum {100 * n1.loc[n1['grid'] == g, 'n1_secure_opf'].mean():.0f}%" for g in grids])
+    ax.grid(axis="x", visible=False)
+    ax.set_ylabel("survived outages, model minus optimum\n(percentage points, 95% interval)")
+    ax.legend(ncol=2, fontsize=9)
+    return fig
+
+
+def security_ladder(ladders):
+    names = {"optimum": "AC optimum", "secure_dc": "Secure DC dispatch,\nshipped voltages",
+             "secure_dc_v": "Secure DC dispatch,\nvoltages within limits",
+             "corrective": "Corrective\nsecure DC dispatch", "secure_dc_vq": "Voltages within limits\n+ voltage control"}
+    fig, axes = plt.subplots(1, len(ladders), figsize=(5.4 * len(ladders), 3.8), sharey=True, squeeze=False)
+    for ax, lad in zip(axes[0], ladders):
+        for k, (col, label) in enumerate([("thermal", "no overload"), ("network", "and voltages in band")]):
+            y = [i + (k - 0.5) * 0.36 for i in range(len(names))]
+            v = [100 * lad["rows"][n][col] for n in names]
+            ax.barh(y, v, 0.33, label=label, color=sns.color_palette("colorblind")[[0, 1][k]])
+            for a, b in zip(y, v):
+                ax.text(b + 1, a, f"{b:.0f}", va="center", fontsize=8.5)
+        ax.set_yticks(range(len(names)), names.values())
+        ax.set_xlim(0, 112)
+        ax.grid(axis="y", visible=False)
+        ax.set_xlabel("line outages survived (%)")
+        ax.set_title(f"{lad['grid']}, {lad['operating_points']} operating points")
+    axes[0][0].invert_yaxis()
+    axes[0][0].legend(loc="lower left", fontsize=8.5)
+    return fig
+
+
+def learned_security(d):
+    names = {"base AC-OPF": "Plain AC-OPF", "surrogate(base)": "Model trained on it",
+             "SC-DCOPF solver": "Secure DC-OPF", "surrogate(SC)": "Model trained on it "}
+    fig, ax = plt.subplots(figsize=(5.8, 2.6))
+    v = [100 * d["thermal_n1"][k] for k in names]
+    ax.barh(list(names.values()), v, 0.6, color=[COLOR["linear"]] * 2 + [COLOR["xgboost"]] * 2)
+    for i, x in enumerate(v):
+        ax.text(x + 1, i, f"{x:.0f}%", va="center", fontsize=9)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 108)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel(f"{d['grid']}: line outages survived without overload (%)")
+    return fig
+
+
+def voltage_transfer(studies):
+    fig, axes = plt.subplots(1, len(studies), figsize=(5.2 * len(studies), 3.4), squeeze=False)
+    rules = {"role_mean": "Role mean (no input)", "copy_vg": "Copy generator voltages",
+             "interpolate_vg": "Copy and interpolate"}
+    for ax, (title, s, nets) in zip(axes[0], studies):
+        rows = [(label, s["references"][k], "#8a8a8a") for k, label in rules.items()]
+        rows += [(label, s["rows"][k]["ensemble"], COLOR["linear"]) for k, label in nets.items() if k in s["rows"]]
+        ax.barh([r[0] for r in rows], [r[1] for r in rows], 0.6, color=[r[2] for r in rows])
+        for i, r in enumerate(rows):
+            ax.text(r[1], i, f" {r[1]:.1f}", va="center", fontsize=9)
+        ax.invert_yaxis()
+        ax.set_xlim(0, 1.15 * max(r[1] for r in rows))
+        ax.grid(axis="y", visible=False)
+        ax.set_xlabel("voltage error (0.001 pu)")
+        ax.set_title(title)
+    axes[0][0].legend(handles=[plt.Rectangle((0, 0), 1, 1, color="#8a8a8a", label="no training"),
+                               plt.Rectangle((0, 0), 1, 1, color=COLOR["linear"], label="network, average of 5")],
+                      loc="lower right", fontsize=8.5)
+    fig.tight_layout()
+    return fig
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config/default.yaml")
+    ap.add_argument("--results", default=None, help="folder with the result files")
+    ap.add_argument("--out", default=None)
     args = ap.parse_args()
     cfg = load_config(args.config)
-    res_dir = cfg["paths"]["results_dir"]
-    out_dir = str(Path(cfg["paths"]["figures_dir"]) / "paper")
+    folder = Path(args.results or cfg["paths"]["results_dir"])
+    out = Path(args.out or Path(cfg["paths"]["figures_dir"]) / "paper")
+    out.mkdir(parents=True, exist_ok=True)
 
-    files = sorted(glob.glob(str(Path(res_dir) / f"*_{cfg['target']}_results.csv")))
-    if not files:
-        raise SystemExit(f"No per-grid results in {res_dir}. Run 03_evaluate.py for each grid first.")
-    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-    if "grid" not in df.columns:
-        # infer grid from filename order if the column is absent
-        raise SystemExit("results CSVs missing a 'grid' column; re-run 03_evaluate.py.")
-    grids = [g for g in ["case14", "case30", "case39", "case57", "case118"] if g in set(df["grid"])]
-    df["grid"] = pd.Categorical(df["grid"], categories=grids, ordered=True)
-    df["model_l"] = df["model"].map(LABEL)
-    hue_order = [LABEL[m] for m in MODEL_ORDER if m in set(df["model"])]
+    res, base, n1 = (_tables(folder, cfg["target"], k) for k in ("results", "baselines", "n1"))
+    ladders = [x for x in (_json(folder, f"{g}_security_ladder") for g in GRIDS) if x]
+    learned = _json(folder, "case39_learned_security")
+    studies = []
+    small, large = _json(folder, "out_of_scale_case118_headline"), _json(folder, "edge_scale_case300_from_case_illinois200")
+    if small:
+        studies.append(("Train on 14, 30, 39 buses, test on 118", small,
+                        {"plain GCN": "Plain GCN", "scale-robust + pos.enc.": "Scale-robust GNN"}))
+    if large:
+        studies.append(("Train on up to 200 buses, test on 300", large, {"scale-robust": "Scale-robust GNN"}))
 
-    # accuracy
-    fig, ax = plt.subplots(figsize=(6.6, 4))
-    sns.barplot(data=df, x="grid", y="mae_pg", hue="model_l", hue_order=hue_order, ax=ax)
-    ax.set_xlabel("benchmark grid"); ax.set_ylabel("generator setpoint MAE (MW)")
-    ax.set_title("Prediction accuracy by grid and model"); ax.legend(title="", ncol=2, fontsize=9)
-    _save(fig, out_dir, "fig2_accuracy")
-
-    # optimality gap
-    fig, ax = plt.subplots(figsize=(6.6, 4))
-    sns.barplot(data=df, x="grid", y="opt_gap_mean_pct", hue="model_l", hue_order=hue_order, ax=ax)
-    ax.axhline(0, color="k", lw=0.8)
-    ax.set_xlabel("benchmark grid"); ax.set_ylabel("mean optimality gap (%)")
-    ax.set_title("Cost gap vs. AC-OPF (negative = constraint overstep)")
-    ax.legend(title="", ncol=2, fontsize=9)
-    _save(fig, out_dir, "fig3_optimality_gap")
-
-    # violation rate: network limits, and generator limits on top
-    panels = [("violation_rate_network", "Voltage or loading"),
-              ("violation_rate", "Any limit, generators included")]
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4), sharey=True)
-    for ax, (col, title) in zip(axes, panels):
-        d = df.assign(vr=100 * df[col])
-        sns.barplot(data=d, x="grid", y="vr", hue="model_l", hue_order=hue_order, ax=ax,
-                    legend=ax is axes[0])
-        ax.set_xlabel("benchmark grid"); ax.set_ylabel("test cases with a violation (%)")
-        ax.set_title(title); ax.set_ylim(0, 105)
-    axes[0].legend(title="", ncol=2, fontsize=9)
-    _save(fig, out_dir, "fig4_violation_rate")
-
-    # speed / accuracy
-    markers = {"case14": "o", "case30": "s", "case39": "P", "case57": "D", "case118": "^"}
-    palette = dict(zip(MODEL_ORDER, sns.color_palette("colorblind", 4)))
-    fig, ax = plt.subplots(figsize=(7.4, 4.4))
-    for _, r in df.iterrows():
-        ax.scatter(r["speedup_chain_x"], r["mae_pg"], marker=markers.get(r["grid"], "o"),
-                   color=palette[r["model"]], s=110, edgecolor="k", linewidth=0.5, zorder=3)
-    ax.set_xlabel("speed-up over the AC-OPF solver, whole chain (×)")
-    ax.set_ylabel("generator setpoint MAE (MW)")
-    ax.set_title("Speed / accuracy trade-off across grids")
-    mh = [Line2D([0], [0], marker=markers[g], color="w", markerfacecolor="#555",
-                 markeredgecolor="k", markersize=9, label=g) for g in grids]
-    ch = [Line2D([0], [0], marker="o", color="w", markerfacecolor=palette[m],
-                 markeredgecolor="k", markersize=9, label=LABEL[m]) for m in MODEL_ORDER if m in set(df["model"])]
-    leg1 = ax.legend(handles=mh, title="grid", loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8.5)
-    ax.add_artist(leg1)
-    ax.legend(handles=ch, title="model", loc="upper left", bbox_to_anchor=(1.01, 0.55), fontsize=8.5)
-    _save(fig, out_dir, "fig5_speed_accuracy")
-
-    print(f"[paper-figs] wrote cross-grid figures to {out_dir}")
+    models = res is not None and base is not None
+    plan = [("fig2_accuracy", models, lambda: accuracy(res, base)),
+            ("fig3_optimality_gap", models, lambda: optimality_gap(res, base)),
+            ("fig4_violation_rate", models, lambda: violation_rate(res, base)),
+            ("fig5_speed_accuracy", models, lambda: speed_accuracy(res, base)),
+            ("fig8_n1_security", n1 is not None, lambda: n1_security(n1)),
+            ("fig9_security_ladder", bool(ladders), lambda: security_ladder(ladders)),
+            ("fig10_mlsc", learned is not None, lambda: learned_security(learned)),
+            ("fig14_scale", bool(studies), lambda: voltage_transfer(studies))]
+    for name, ready, draw in plan:
+        if not ready:
+            print(f"[paper-figs] {name}: skipped, its result files are not in {folder}")
+            continue
+        fig = draw()
+        for ext in ("png", "pdf"):
+            fig.savefig(out / f"{name}.{ext}", dpi=200)
+        plt.close(fig)
+        print(f"[paper-figs] {name}")
 
 
 if __name__ == "__main__":

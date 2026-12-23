@@ -194,8 +194,9 @@ def regime_distance(graph_a, targets_a, graph_b, targets_b):
     optimal bus-voltage distributions (per unit). Small = similar regime.
 
     Empirically (see paper Sec. VI-I) this distance predicts out-of-scale
-    transfer usefulness almost perfectly (Spearman rho = 1.0 on case1354),
-    whereas bus-count/scale proximity does not (rho = 0.14).
+    transfer error on case1354 (Spearman rho = 1.0 over nine source grids), where
+    bus-count proximity does not (rho = 0.45). It fails on case300 (rho = 0.12),
+    so prefer ``prior_selection_score``. See scripts/15_transfer_statistics.py.
     """
     import numpy as np
     Va = np.concatenate([np.asarray(y).ravel() for y in targets_a])
@@ -209,8 +210,9 @@ def prior_selection_score(train_graph, train_targets, target_graph, target_targe
     per-role mean-voltage prior evaluated on the target's optimal voltages.
 
     Lower is better. Rank candidate training grids by this score and pick the
-    lowest -- it tracks the trained transfer error to within noise (paper
-    Fig. 18), needs no GNN training, and beats picking by scale by ~30%.
+    lowest. It needs no GNN training, but it does need solved OPF cases of the
+    target. On case1354 the two grids it picks beat the two largest ones by 29%,
+    and nearly all of that gain is already in the role means, before training.
     """
     import numpy as np
     rm = role_means([(train_graph, train_targets)])

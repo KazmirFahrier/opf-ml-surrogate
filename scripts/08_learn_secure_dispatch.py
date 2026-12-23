@@ -28,6 +28,7 @@ from opfml.grids import load_grid
 from opfml.sampling import apply_scenario
 from opfml.contingency import islanding_lines, n1_thermal_rate
 from opfml.scdcopf import solve_scdcopf
+from opfml.utils import save_json
 
 
 _W: dict = {}
@@ -98,9 +99,13 @@ def main():
                    "surrogate(base)": mb.predict(X[te]), "surrogate(SC)": ms.predict(X[te])}
         m = min(args.eval, len(te))
         print(f"\nAC N-1 thermal security ({m} test samples, shipped voltage setpoints):")
+        secure = {}
         for name, Y in sources.items():
             jobs = [(scenarios[keep[te[i]]], Y[i]) for i in range(m)]
-            print(f"  {name:18s}: {100 * np.nanmean(pool.map(_security, jobs)):.1f}%")
+            secure[name] = float(np.nanmean(pool.map(_security, jobs)))
+            print(f"  {name:18s}: {100 * secure[name]:.1f}%", flush=True)
+    save_json({"grid": args.grid, "labels": len(keep), "asked": len(df), "test_points": m,
+               "margin": args.margin, "thermal_n1": secure}, f"{args.grid}_learned_security")
 
 
 if __name__ == "__main__":

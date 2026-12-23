@@ -19,9 +19,7 @@ out of all rows and counted.
     python scripts/14_security_ladder.py --grid case39 --n 12 --workers 4
 """
 import argparse
-import json
 from multiprocessing import get_context
-from pathlib import Path
 
 import _bootstrap  # noqa: F401
 import numpy as np
@@ -34,6 +32,7 @@ from opfml.feasibility import constraint_report, generation_cost, reconstruct
 from opfml.grids import load_grid
 from opfml.sampling import apply_scenario, sample_loads
 from opfml.scdcopf import solve_scdcopf
+from opfml.utils import save_json
 
 
 def _base_case(net):
@@ -121,16 +120,12 @@ def main():
         rows[name]["extra_cost_pct"] = 100 * (rows[name]["cost"] / rows["optimum"]["cost"] - 1)
     out = {"grid": args.grid, "margin": args.margin, "spread": args.spread, "seed": args.seed,
            "operating_points": len(kept), "skipped": skipped, "rows": rows, "points": kept}
-    path = Path(args.out) / f"{args.grid}_security_ladder.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=1) + "\n")
-
     print(f"[ladder] {args.grid}: {len(kept)} of {args.n} operating points, skipped {skipped}")
     for name, r in rows.items():
         print(f"  {name:13s} thermal {100 * r['thermal']:5.1f}%  with voltage {100 * r['network']:5.1f}%  "
               f"cost {r['extra_cost_pct']:+5.1f}%  buses out of band before any outage "
               f"{r['base_voltage_violations']:.1f}")
-    print(f"[save] {path}")
+    save_json(out, f"{args.grid}_security_ladder", args.out)
 
 
 if __name__ == "__main__":

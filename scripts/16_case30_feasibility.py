@@ -17,8 +17,6 @@ An AC-OPF that does not solve is strong evidence that no solution exists, not a
 proof: the interior-point solver can fail on a problem that has one.
 """
 import argparse
-import json
-from pathlib import Path
 
 import _bootstrap  # noqa: F401
 import numpy as np
@@ -34,6 +32,7 @@ from opfml.contingency import islanding_lines
 from opfml.datagen import _solve_one
 from opfml.grids import load_grid
 from opfml.scdcopf import redispatchable_outages
+from opfml.utils import save_json
 
 
 def lowest_worst_loading(net, island_set) -> float:
@@ -104,10 +103,7 @@ def main():
         print(f"[{args.grid}] demand x{level}: best preventive dispatch loads its worst line to "
               f"{100 * worst:.1f}% (DC); {n - len(failed)} of {n} outages have an AC solution, "
               f"none found for {failed}")
-    path = Path(args.out) / f"{args.grid}_feasibility.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rows, indent=1) + "\n")
-    print(f"[save] {path}")
+    save_json({"grid": args.grid, "rows": rows}, f"{args.grid}_feasibility", args.out)
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ Ablations (--mode ablation) remove one ingredient at a time.
 
 Requires datasets from 01_generate_data.py (rows carry vm_* and pg_/vg_*).
 """
-import argparse, json
+import argparse
 
 import _bootstrap  # noqa: F401
 import numpy as np
@@ -33,6 +33,7 @@ import numpy as np
 from opfml.datagen import load_table
 from opfml.gnn import GridGraph, build_model, fit_scaler, apply_scaler
 from opfml.gnn2 import build_scale_model, slack_hops, role_means, role_prior
+from opfml.utils import save_json
 from opfml.voltage_baselines import reference_errors
 
 
@@ -145,14 +146,14 @@ def main():
         cfgs = [(f"physics GCN L{L}", gcn(L, 6), "A_phys", False, False) for L in (2, 3, 5, 8)]
         cfgs += [(f"scale-robust L{L}", sg(in_feat=8, layers=L), "A_phys", True, True) for L in (2, 4, 6)]
 
-    results = {"uses_vg": not args.no_vg, "references": refs, "rows": {}}
+    results = {"train": args.train, "test": args.test, "seeds": args.seeds, "uses_vg": not args.no_vg, "references": refs, "rows": {}}
     for name, mk, adj, resid, pe in cfgs:
         maes, ens = _run(mk, trains, test, adj, resid, pe, args.epochs, seeds)
         results["rows"][name] = {"mean": round(float(maes.mean()), 2),
                                  "std": round(float(maes.std()), 2), "ensemble": round(float(ens), 2)}
         tag = " ".join(f"<{k}" for k, v in refs.items() if ens < v)
         print(f"  {name:24s} {maes.mean():5.1f} +/- {maes.std():4.1f}   ensemble {ens:5.1f}   {tag}")
-    print(json.dumps(results))
+    save_json(results, f"out_of_scale_{args.test}_{args.mode}{'_no_vg' if args.no_vg else ''}")
 
 
 if __name__ == "__main__":

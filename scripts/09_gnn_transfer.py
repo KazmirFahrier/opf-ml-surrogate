@@ -22,6 +22,7 @@ import numpy as np
 from opfml.datagen import load_table
 from opfml.gnn import GridGraph, build_model, fit_scaler, apply_scaler
 from opfml.gnn2 import role_means
+from opfml.utils import save_json
 from opfml.voltage_baselines import reference_errors
 
 
@@ -88,8 +89,8 @@ def main():
     # On its own grid the average voltage of every bus is the reference to beat.
     bus_mean = np.mean([Y[i] for i in tr], axis=0)
     ig_m = float(np.mean([np.abs(bus_mean - Y[i]).mean() for i in te]))
-    print(f"[gnn] in-grid {args.ingrid} (mpu): GNN {1000*ig_g:.1f} | bus_mean {1000*ig_m:.1f}  "
-          + _show(_references(train_part, args.ingrid, te, 400, args.data)))
+    ig_refs = {"bus_mean": 1000 * ig_m, **_references(train_part, args.ingrid, te, 400, args.data)}
+    print(f"[gnn] in-grid {args.ingrid} (mpu): GNN {1000*ig_g:.1f} | " + _show(ig_refs))
 
     trains = [_load(x, 180, args.data, use_vg) for x in args.train]
     test = _load(args.test, 150, args.data, use_vg)
@@ -99,6 +100,11 @@ def main():
     refs = _references(trains, args.test, range(len(test[2])), 150, args.data)
     print(f"[gnn] transfer ->{args.test} (mpu): plain GCN {1000*pl:.1f}  physics GCN {1000*ph:.1f} | "
           + _show(refs))
+    save_json({"uses_vg": use_vg,
+               "in_grid": {"grid": args.ingrid, "gnn": 1000 * ig_g, "references": ig_refs},
+               "transfer": {"train": args.train, "test": args.test, "plain_gcn": 1000 * pl,
+                            "physics_gcn": 1000 * ph, "references": refs}},
+              f"gnn_transfer_{args.test}{'' if use_vg else '_no_vg'}")
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ from opfml.datagen import load_table
 from opfml.gnn import GridGraph, fit_scaler, apply_scaler
 from opfml.gnn2 import (build_scale_model, build_edge_model,
                         slack_hops, role_means, role_prior)
+from opfml.utils import save_json
 from opfml.voltage_baselines import reference_errors
 
 
@@ -86,7 +87,8 @@ def _run(label, mk, trains, test, ops, seeds, epochs, multiop):
     maes = np.array([1000 * _mae(p, te) for p in preds])
     ens = 1000 * _mae(np.mean(preds, 0), te)
     print(f"  {label:26s} {maes.mean():5.1f} +/- {maes.std():4.1f}   ensemble {ens:5.1f}")
-    return ens
+    return {"mean": round(float(maes.mean()), 2), "std": round(float(maes.std()), 2),
+            "ensemble": round(float(ens), 2)}
 
 
 def main():
@@ -98,6 +100,7 @@ def main():
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--ntrain", type=int, default=180)
     ap.add_argument("--ntest", type=int, default=200)
+    ap.add_argument("--only_scale_robust", action="store_true", help="skip the two edge models")
     ap.add_argument("--no_vg", action="store_true", help="hide the generator voltages from the network")
     args = ap.parse_args()
     seeds = list(range(args.seeds))
@@ -109,12 +112,21 @@ def main():
     print(f"[edge] {'+'.join(args.train)} -> {args.test} | no training (mpu): "
           + "  ".join(f"{k} {1000 * v:.1f}" for k, v in refs.items()))
 
-    _run("scale-robust +pe (x only)", lambda: build_scale_model(in_feat=8, layers=4),
-         trains, test, ["A_phys"], seeds, args.epochs, multiop=False)
-    _run("edge r+x + attention", lambda: build_edge_model(in_feat=8, layers=4, n_ops=2, attn=True),
-         trains, test, ["A_phys", "A_res"], seeds, args.epochs, multiop=True)
-    _run("edge r+x, no attention", lambda: build_edge_model(in_feat=8, layers=4, n_ops=2, attn=False),
-         trains, test, ["A_phys", "A_res"], seeds, args.epochs, multiop=True)
+    models = {
+        "scale-robust": (lambda: build_scale_model(in_feat=8, layers=4), ["A_phys"], False),
+        "edge r+x + attention": (lambda: build_edge_model(in_feat=8, layers=4, n_ops=2, attn=True),
+                                 ["A_phys", "A_res"], True),
+        "edge r+x, no attention": (lambda: build_edge_model(in_feat=8, layers=4, n_ops=2, attn=False),
+                                   ["A_phys", "A_res"], True),
+    }
+    rows = {}
+    for name, (make, ops, multiop) in models.items():
+        if args.only_scale_robust and name != "scale-robust":
+            continue
+        rows[name] = _run(name, make, trains, test, ops, seeds, args.epochs, multiop)
+    save_json({"train": args.train, "test": args.test, "seeds": args.seeds, "uses_vg": not args.no_vg,
+               "references": {k: round(1000 * v, 2) for k, v in refs.items()}, "rows": rows},
+              f"edge_scale_{args.test}_from_{args.train[-1]}{'_no_vg' if args.no_vg else ''}")
 
 
 if __name__ == "__main__":
