@@ -1,0 +1,5 @@
+grid,model,n1_n_eval,n1_secure_ml,n1_secure_opf,n1_islanding_frac,n1_gap,n1_gap_low,n1_gap_high
+case14,linear,40,1.0,1.0,0.0,0.0,0.0,0.0
+case14,mlp,40,1.0,1.0,0.0,0.0,0.0,0.0
+case14,random_forest,40,1.0,1.0,0.0,0.0,0.0,0.0
+case14,xgboost,40,1.0,1.0,0.0,0.0,0.0,0.0

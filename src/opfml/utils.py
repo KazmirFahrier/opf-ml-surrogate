@@ -1,6 +1,7 @@
 """Small shared helpers: config loading, RNG seeding, path handling."""
 from __future__ import annotations
 
+import json
 import os
 import random
 from pathlib import Path
@@ -55,3 +56,12 @@ def ensure_dirs(cfg: dict) -> None:
 def grid_tag(cfg: dict) -> str:
     """A short identifier used in output filenames, e.g. 'case14_gen_setpoints'."""
     return f"{cfg['grid']}_{cfg['target']}"
+
+
+def save_json(result: dict, name: str, folder: str = "artifacts/results") -> Path:
+    """Write one script's result where 05_paper_figures.py looks for it."""
+    path = Path(folder) / f"{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, indent=1) + "\n")
+    print(f"[save] {path}")
+    return path

@@ -31,6 +31,9 @@ class SklearnModel:
         return self
 
     def predict(self, X):
+        # Starting worker threads costs more than predicting a handful of rows.
+        if hasattr(self.estimator, "n_jobs"):
+            self.estimator.n_jobs = 1 if len(X) < 64 else -1
         return self.estimator.predict(X)
 
 
@@ -165,11 +168,16 @@ def _power_balance_penalty(pred_scaled, x_scaled, split):
     Only meaningful for the 'gen_setpoints' target. It nudges the sum of
     predicted Pg toward the total active demand (a loss-free proxy of the power
     balance constraint). Returned as a torch scalar.
+
+    Off by default (``physics_weight: 0``) and not used in any published result.
+    Known weakness: the slack generator is not a target, so the penalty pushes
+    the other machines to cover all of the demand by themselves.
     """
     import torch
 
     pg_idx = [i for i, c in enumerate(split.target_cols) if c.startswith("pg_")]
-    p_in_idx = [i for i, c in enumerate(split.input_cols) if c.startswith("p_")]
+    p_in_idx = [i for i, c in enumerate(split.input_cols)
+                if c.startswith("p_") and c != "p_total"]
     if not pg_idx or not p_in_idx:
         return torch.tensor(0.0, device=pred_scaled.device)
 

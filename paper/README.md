@@ -4,13 +4,16 @@
 
 | File | What it is |
 |------|------------|
-| `OPF_ML_Paper.pdf` | Ready-to-read paper (rendered). |
-| `OPF_ML_Paper.docx` | Editable Word version. |
+| `OPF_ML_Paper.pdf` | The paper, revised in December 2026. Its section "Corrections" lists what changed. |
+| `OPF_ML_Paper.docx` | Word version of **July 2026**. It still has the old numbers and claims. |
 | `paper.tex` | IEEEtran LaTeX source (for conference/journal submission). |
-| `figures/` | All figures as PNG (raster) and PDF (vector). |
+| `figures/` | The figures as PNG and PDF. |
+| `tmlr/` | Second paper: which training grid transfers best. |
 
-Every number and figure in the paper is produced by the code in this
-repository; see the top-level `README.md` "Reproducing the paper" section.
+The results come from the scripts in this repository. The top-level `README.md`
+("Reproducing the results") has the commands for the dispatch, security and transfer
+results, and `docs/results/README.md` names the script behind each file. Some transfer
+figures from July 2026 have no script.
 
 ## Compiling the LaTeX
 

@@ -5,8 +5,9 @@
 # =====================================================================
 
 # ----- Grid / problem -------------------------------------------------
-grid: case14          # one of: case9, case14, case30, case57, case118
+grid: case14          # one of: case9, case14, case30, case39, case118
                        # (resolved via pandapower.networks; see src/opfml/grids.py)
+                       # case57 is left out: the solver does not converge on it
 
 # ----- Dataset generation --------------------------------------------
 data:
@@ -23,10 +24,17 @@ split:
   test_size: 0.15
   val_size: 0.15
   seed: 42
+  total_demand_feature: false  # true adds total active and reactive demand as
+                               # two inputs. It cuts XGBoost's error by 16 to 77%,
+                               # depending on the grid (scripts/13). Off, so that
+                               # the four-model comparison uses the inputs
+                               # described in the paper
 
 # ----- Targets --------------------------------------------------------
 # What the surrogate predicts. "gen_setpoints" = Pg of non-slack gens
 # plus voltage setpoints Vg at all gen buses (the classic control vars).
+# "bus_voltages" can be trained (script 02), but it holds no dispatch, so scripts
+# 03, 06 and 13 stop with an error.
 target: gen_setpoints   # gen_setpoints | bus_voltages
 
 # ----- Models ---------------------------------------------------------
@@ -51,8 +59,8 @@ models:
 
 # ----- Evaluation -----------------------------------------------------
 eval:
-  restore_feasibility: true   # warm-start OPF from the prediction
-  n_timing_runs: 200          # samples used to benchmark inference vs solver
+  restore_feasibility: true   # solve the OPF again where a limit is broken
+  n_timing_runs: 50           # single predictions timed one at a time
 
 # ----- Output paths ---------------------------------------------------
 paths:

@@ -2,24 +2,30 @@
 
 Motivation
 ----------
-The v11 physics GCN (``gnn.py``) transfers *same-scale* (train on 14/30/118,
-apply to the unseen 39-bus grid) but fails *out-of-scale*: a model trained only
-on small grids (14/30/39 buses) does worse than a role-mean baseline when
-applied zero-shot to the much larger 118-bus grid.
+The v11 physics GCN (``gnn.py``) comes close to a role-mean baseline on a grid of
+familiar size (train on 14/30/118, apply to the unseen 39-bus grid) but fails
+*out-of-scale*: trained only on small grids (14/30/39 buses), it does far worse
+than that baseline on the much larger 118-bus grid.
 
-Why. The optimal-voltage response to injections is, to first order, a *global*
-operator: linearising the power-flow equations gives dV ~ B^{-1} dP, where B is
-the (susceptance-weighted) network Laplacian. B^{-1} is dense -- every bus feels
-every injection. A K-layer message-passing network can only represent a
-degree-K polynomial in the aggregation operator, i.e. the first K terms of the
-Neumann/Jacobi expansion of that inverse. On a small grid (diameter ~3) three
-hops already span the system, so a shallow GCN suffices; on a 118-bus grid the
-diameter is larger, so a shallow model trained on small grids never learned the
-long-range coupling it now needs. The fixes are therefore (a) *depth* -- more
-message-passing steps = more terms of the inverse -- and (b) an explicit
-*global-context channel* that gives every bus an O(1)-hop path to a system-wide
-summary (a learned proxy for the slack reference and aggregate demand), which is
-diameter-independent and hence scale-robust.
+Why. The voltage response to injections is, to first order, a *global* operator.
+In the decoupled linear power flow, active power sets the angles
+(dtheta ~ B'^{-1} dP) and reactive power sets the magnitudes (dV ~ B''^{-1} dQ),
+where both matrices come from the susceptance-weighted network Laplacian with the
+voltage-controlled buses removed. A sparse matrix of a connected network has a
+dense inverse: every bus feels every injection. A K-layer message-passing network
+sees K hops, which is an intuition for depth, not a proof (the row-normalised
+averaging used here is not that matrix). The largest hop distances are 5 on
+case14, 6 on case30, 10 on case39 and 14 on case118, so three hops do not even
+span the small training grids. The fixes tried are therefore (a) *depth* -- more
+message-passing steps = more reach -- and (b) an explicit
+*global-context channel* that gives every bus a direct path to an average over the
+whole grid, whatever the size of the grid.
+
+Results (December 2026, trained on 14, 30 and 39 buses, predictions of five trainings
+averaged). With all these parts the network beats the role mean on case118 (12.4
+against 14.2, in 0.001 pu), but not on case300 (28.9 against 26.5). On both grids a
+rule without training that uses the generator voltages is better
+(voltage_baselines.py).
 
 ``ScaleGNN`` adds three switchable ingredients over the plain GCN, so each can
 be ablated:
@@ -83,10 +89,11 @@ def build_scale_model(in_feat=6, hidden=64, layers=4,
 def slack_hops(graph):
     """Normalised shortest-path hop distance from every bus to the slack bus.
 
-    Voltage sags with electrical distance from the reference, so this scalar is
-    a *scale-aware positional encoding*: it is grid-independent (a fraction in
-    [0, 1]) yet tells the model where a bus sits relative to the slack, which is
-    exactly the information a shallow local GNN loses on a large unseen grid.
+    A *positional encoding*: a fraction in [0, 1] on every grid that tells the model
+    where a bus sits relative to the slack, which a shallow local GNN does not see on
+    a large grid. Its value is not settled. On case118 it helped in July 2026 (error
+    13.4 without it, 10.5 with it, in 0.001 pu, five trainings averaged) and not in
+    December 2026 (11.4 without it, 12.4 with it).
     """
     import numpy as np
     from collections import deque
@@ -125,7 +132,7 @@ def role_prior(graph, rm):
 
 
 # --------------------------------------------------------------------------- #
-# Edge-conditioned multi-operator model (widen the out-of-scale margin)
+# Edge-conditioned multi-operator model
 # --------------------------------------------------------------------------- #
 def build_edge_model(in_feat=8, hidden=64, layers=4, n_ops=2,
                      use_global=True, use_multihop=True, residual=True, attn=True):
@@ -135,10 +142,10 @@ def build_edge_model(in_feat=8, hidden=64, layers=4, n_ops=2,
     dV ~ r*P + x*Q: voltage responds to *both* resistance and reactance, whereas
     the v11 physics operator weighted messages by susceptance (1/x) only. Passing
     both a susceptance-weighted and a resistance-weighted operator (GridGraph
-    exposes ``A_phys`` and ``A_res``) lets the model form the r- and x-channels
-    the voltage map actually needs. An optional per-operator attention gate lets
-    each node learn how much to trust each channel from its own features, an
-    edge-conditioned generalisation of fixed-weight aggregation.
+    exposes ``A_phys`` and ``A_res``) gives the model a channel for each. An optional
+    per-operator attention gate lets each node weight the channels from its own
+    features. On case300 this is no better than ``build_scale_model``: see
+    scripts/11_edge_scale.py.
 
     ``forward(X, As)`` takes X:[N,F] or [B,N,F] and As: a list of ``n_ops``
     operator matrices [N,N]. Weights are shared across nodes, so one trained
@@ -186,15 +193,17 @@ def build_edge_model(in_feat=8, hidden=64, layers=4, n_ops=2,
 
 
 # --------------------------------------------------------------------------- #
-# Training-grid selection for out-of-scale transfer (regime, not scale)
+# Training-grid selection for out-of-scale transfer (regime more than scale)
 # --------------------------------------------------------------------------- #
 def regime_distance(graph_a, targets_a, graph_b, targets_b):
     """Operating-regime distance between two grids: |Δmean| + |Δstd| of their
     optimal bus-voltage distributions (per unit). Small = similar regime.
 
-    Empirically (see paper Sec. VI-I) this distance predicts out-of-scale
-    transfer usefulness almost perfectly (Spearman rho = 1.0 on case1354),
-    whereas bus-count/scale proximity does not (rho = 0.14).
+    On case1354 this distance orders nine source grids by transfer error better than
+    their size does: rank correlation 1.00 against 0.45 in July 2026, 0.98 against 0.50
+    in December 2026. On case300 (eight sources) it does not: 0.12 and 0.21, against
+    0.64 and 0.43 for size. ``prior_selection_score`` holds up better there. See paper
+    Sec. VI-J and scripts/15_transfer_statistics.py.
     """
     import numpy as np
     Va = np.concatenate([np.asarray(y).ravel() for y in targets_a])
@@ -208,8 +217,11 @@ def prior_selection_score(train_graph, train_targets, target_graph, target_targe
     per-role mean-voltage prior evaluated on the target's optimal voltages.
 
     Lower is better. Rank candidate training grids by this score and pick the
-    lowest -- it tracks the trained transfer error to within noise (paper
-    Fig. 18), needs no GNN training, and beats picking by scale by ~30%.
+    lowest. It needs no GNN training, but it does need solved OPF cases of the
+    target. December 2026, one source grid at a time: the grid it picks is at most 3.4
+    (0.001 pu) worse than the best one on four targets, the largest grid up to 14.6. In
+    July 2026 the two grids it picked for case1354 beat the two largest ones by 29%.
+    Pairs of grids were not run again with the corrected code.
     """
     import numpy as np
     rm = role_means([(train_graph, train_targets)])
@@ -223,11 +235,11 @@ def pf_regime_proxy(grid_name, vset=1.08, n_samples=15, seed=1):
     Runs an AC power flow (no OPF, no labels) over sampled loads with all
     controllable voltages set near the upper bound ``vset``, mimicking the
     voltage-raising an OPF performs, and returns the (mean, std) of the resulting
-    bus voltages. Regime distance built from this proxy recovers grid-selection
-    for *clustered-regime* targets (e.g. case1354, Spearman ~0.83, same picks as
-    the OPF regime) but degrades for *wide-spread* regimes (e.g. the stressed
-    case300); see paper Sec. VI-J. For a robust selector prefer
-    ``prior_selection_score`` on a handful of target OPF snapshots.
+    bus voltages. In July 2026 the regime distance built from this proxy was reported
+    to order the source grids well on case1354 (Spearman 0.83, same two picks as the
+    OPF regime) and badly on case300 (0.30); see paper Sec. VI-K. The script behind
+    these values was not kept, and they were not run again. Prefer
+    ``prior_selection_score`` on a few solved OPF cases of the target.
     """
     import warnings; warnings.filterwarnings("ignore")
     import numpy as np

@@ -1,0 +1,32 @@
+{
+ "train": [
+  "case14",
+  "case30",
+  "case39"
+ ],
+ "test": "case300",
+ "seeds": 5,
+ "uses_vg": true,
+ "references": {
+  "role_mean": 26.51,
+  "copy_vg": 19.63,
+  "interpolate_vg": 23.2
+ },
+ "rows": {
+  "scale-robust": {
+   "mean": 30.54,
+   "std": 2.36,
+   "ensemble": 28.95
+  },
+  "edge r+x + attention": {
+   "mean": 30.83,
+   "std": 1.29,
+   "ensemble": 28.82
+  },
+  "edge r+x, no attention": {
+   "mean": 31.1,
+   "std": 1.4,
+   "ensemble": 28.34
+  }
+ }
+}

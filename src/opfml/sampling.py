@@ -1,14 +1,18 @@
-"""Sample realistic load scenarios around a benchmark grid's nominal point.
+"""Sample load scenarios around a benchmark grid's nominal point.
 
-PGLib-OPF ships a single operating snapshot per grid, but ML needs thousands of
-distinct, feasible operating points. Following the OPF-Learn philosophy
-(Joswig-Jones et al., 2021), we perturb the nominal load vector to sweep a wide
-but realistic operating envelope. Two modes are supported:
+A test grid comes with one operating point, but training needs thousands. This sampler
+scales the nominal loads, in one of two modes:
 
 * independent   -- each load scaled by its own U(low, high) factor.
-* correlated    -- a global system load level is drawn first, then per-bus
-                   multiplicative jitter is applied (mimics diurnal demand,
-                   where buses rise and fall together but not identically).
+* correlated    -- one system load level is drawn for all loads, then a small random
+                   factor per load. This is the default. All loads rise and fall
+                   together, more than real demand does, so the data are easy: on
+                   case39 a rule that sees only total demand beats every model
+                   (scripts/13_dispatch_baselines.py).
+
+This is not the method of OPF-Learn (Joswig-Jones et al., 2021), which samples loads
+from a convex set that contains the feasible ones. Nothing here checks that a scenario
+can be solved. The ones that cannot are dropped after the AC-OPF (datagen.py).
 """
 from __future__ import annotations
 

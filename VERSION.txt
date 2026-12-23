@@ -1,2 +1,0 @@
-opf-ml-surrogate v25 -- scripts/12 convergence fix (case300 per-grid thermal policy)
-verify fix present:  grep -c _LIMIT_RELAXATIONS scripts/12_source_selection.py   # -> 3

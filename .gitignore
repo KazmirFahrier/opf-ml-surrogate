@@ -1,5 +1,6 @@
 # Data + artifacts (regenerate with the scripts)
 data/
+data_wideband/
 artifacts/
 artifacts_test/
 *.parquet
@@ -13,6 +14,10 @@ venv/
 env/
 *.egg-info/
 .ipynb_checkpoints/
+
+# LaTeX and run logs
+*.log
+*.aux
 
 # OS / editor
 .DS_Store

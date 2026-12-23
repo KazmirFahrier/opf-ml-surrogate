@@ -1,240 +1,11 @@
 {
-  "targets": {
-    "case118": {
-      "n_sources": 6,
-      "single_source_tmae": {
-        "case9": 81.4,
-        "case14": 32.5,
-        "case24": 44.1,
-        "case30": 75.2,
-        "case39": 22.3,
-        "case89pegase": 23.6
-      },
-      "bestk": {
-        "1": {
-          "regime": 22.31,
-          "size": 23.64,
-          "random": 47.19,
-          "oracle": 22.31,
-          "regime_set": [
-            "case39"
-          ],
-          "size_set": [
-            "case89pegase"
-          ]
-        },
-        "2": {
-          "regime": 32.02,
-          "size": 30.98,
-          "random": 44.08,
-          "oracle": 17.67,
-          "regime_set": [
-            "case39",
-            "case14"
-          ],
-          "size_set": [
-            "case89pegase",
-            "case39"
-          ]
-        },
-        "3": {
-          "regime": 26.04,
-          "size": 65.89,
-          "random": 34.9,
-          "oracle": 19.72,
-          "regime_set": [
-            "case39",
-            "case14",
-            "case89pegase"
-          ],
-          "size_set": [
-            "case89pegase",
-            "case39",
-            "case30"
-          ]
-        }
-      }
-    },
-    "case_illinois200": {
-      "n_sources": 7,
-      "single_source_tmae": {
-        "case9": 64.7,
-        "case14": 16.6,
-        "case24": 42.1,
-        "case30": 66.9,
-        "case39": 24.7,
-        "case89pegase": 23.9,
-        "case118": 42.9
-      },
-      "bestk": {
-        "1": {
-          "regime": 42.86,
-          "size": 42.86,
-          "random": 52.6,
-          "oracle": 16.55,
-          "regime_set": [
-            "case118"
-          ],
-          "size_set": [
-            "case118"
-          ]
-        },
-        "2": {
-          "regime": 13.89,
-          "size": 60.33,
-          "random": 34.41,
-          "oracle": 16.55,
-          "regime_set": [
-            "case118",
-            "case14"
-          ],
-          "size_set": [
-            "case118",
-            "case89pegase"
-          ]
-        },
-        "3": {
-          "regime": 18.61,
-          "size": 13.98,
-          "random": 22.35,
-          "oracle": 16.55,
-          "regime_set": [
-            "case118",
-            "case14",
-            "case39"
-          ],
-          "size_set": [
-            "case118",
-            "case89pegase",
-            "case39"
-          ]
-        }
-      }
-    },
-    "case300": {
-      "n_sources": 8,
-      "single_source_tmae": {
-        "case9": 58.5,
-        "case14": 29.7,
-        "case24": 44.4,
-        "case30": 57.0,
-        "case39": 42.3,
-        "case89pegase": 41.5,
-        "case118": 39.4,
-        "case_illinois200": 36.0
-      },
-      "bestk": {
-        "1": {
-          "regime": 41.48,
-          "size": 35.98,
-          "random": 46.21,
-          "oracle": 29.72,
-          "regime_set": [
-            "case89pegase"
-          ],
-          "size_set": [
-            "case_illinois200"
-          ]
-        },
-        "2": {
-          "regime": 33.17,
-          "size": 27.8,
-          "random": 36.64,
-          "oracle": 29.72,
-          "regime_set": [
-            "case89pegase",
-            "case14"
-          ],
-          "size_set": [
-            "case_illinois200",
-            "case118"
-          ]
-        },
-        "3": {
-          "regime": 53.67,
-          "size": 28.74,
-          "random": 31.26,
-          "oracle": 29.72,
-          "regime_set": [
-            "case89pegase",
-            "case14",
-            "case24"
-          ],
-          "size_set": [
-            "case_illinois200",
-            "case118",
-            "case89pegase"
-          ]
-        }
-      }
-    },
-    "case1354pegase": {
-      "n_sources": 9,
-      "single_source_tmae": {
-        "case9": 81.9,
-        "case14": 30.3,
-        "case24": 52.5,
-        "case30": 79.4,
-        "case39": 19.4,
-        "case89pegase": 21.2,
-        "case118": 53.2,
-        "case_illinois200": 21.2,
-        "case300": 38.8
-      },
-      "bestk": {
-        "1": {
-          "regime": 19.42,
-          "size": 38.84,
-          "random": 30.68,
-          "oracle": 19.42,
-          "regime_set": [
-            "case39"
-          ],
-          "size_set": [
-            "case300"
-          ]
-        },
-        "2": {
-          "regime": 25.25,
-          "size": 25.07,
-          "random": 26.92,
-          "oracle": 19.42,
-          "regime_set": [
-            "case39",
-            "case118"
-          ],
-          "size_set": [
-            "case300",
-            "case_illinois200"
-          ]
-        },
-        "3": {
-          "regime": 21.31,
-          "size": 32.65,
-          "random": 29.04,
-          "oracle": 19.42,
-          "regime_set": [
-            "case39",
-            "case118",
-            "case_illinois200"
-          ],
-          "size_set": [
-            "case300",
-            "case_illinois200",
-            "case118"
-          ]
-        }
-      }
-    }
-  },
   "config": {
-    "cache": "data_wideband",
-    "seeds": 2,
-    "n_train": 40,
-    "n_target": 40,
-    "epochs": 30,
-    "kmax": 3,
-    "quick": true,
+    "seeds": 5,
+    "n_train": 180,
+    "n_target": 200,
+    "epochs": 150,
+    "kmax": 1,
+    "quick": false,
     "grids": [
       "case9",
       "case14",
@@ -246,12 +17,264 @@
       "case_illinois200",
       "case300",
       "case1354pegase"
-    ],
-    "targets": [
-      "case118",
-      "case_illinois200",
-      "case300",
-      "case1354pegase"
     ]
+  },
+  "regime": {
+    "case9": {
+      "vm_mean": 1.0268,
+      "vm_std": 0.026
+    },
+    "case14": {
+      "vm_mean": 1.0534,
+      "vm_std": 0.0226
+    },
+    "case24": {
+      "vm_mean": 1.049,
+      "vm_std": 0.041
+    },
+    "case30": {
+      "vm_mean": 1.0061,
+      "vm_std": 0.0207
+    },
+    "case39": {
+      "vm_mean": 1.0707,
+      "vm_std": 0.0254
+    },
+    "case89pegase": {
+      "vm_mean": 1.0452,
+      "vm_std": 0.0255
+    },
+    "case118": {
+      "vm_mean": 1.0699,
+      "vm_std": 0.0209
+    },
+    "case_illinois200": {
+      "vm_mean": 1.0642,
+      "vm_std": 0.0159
+    },
+    "case300": {
+      "vm_mean": 1.05,
+      "vm_std": 0.034
+    },
+    "case1354pegase": {
+      "vm_mean": 1.0761,
+      "vm_std": 0.0213
+    }
+  },
+  "targets": {
+    "case118": {
+      "references": {
+        "role_mean": 25.81,
+        "copy_vg": 16.69,
+        "interpolate_vg": 5.16
+      },
+      "n_sources": 6,
+      "best_single": 18.37,
+      "single_source_error": {
+        "case9": 29.29,
+        "case14": 30.84,
+        "case24": 49.24,
+        "case30": 50.28,
+        "case39": 18.37,
+        "case89pegase": 18.48
+      },
+      "single_source_score": {
+        "case9": 37.02,
+        "case14": 22.69,
+        "case24": 27.84,
+        "case30": 55.83,
+        "case39": 15.81,
+        "case89pegase": 25.05
+      },
+      "single_source_prior_error": {
+        "case9": 37.27,
+        "case14": 22.92,
+        "case24": 28.12,
+        "case30": 56.09,
+        "case39": 15.74,
+        "case89pegase": 25.33
+      },
+      "bestk": {
+        "1": {
+          "score": 18.37,
+          "size": 18.48,
+          "random": 32.75,
+          "oracle": 18.37,
+          "regret_score": 0.0,
+          "regret_size": 0.11,
+          "score_set": [
+            "case39"
+          ],
+          "size_set": [
+            "case89pegase"
+          ]
+        }
+      }
+    },
+    "case_illinois200": {
+      "references": {
+        "role_mean": 13.08,
+        "copy_vg": 9.32,
+        "interpolate_vg": 18.73
+      },
+      "n_sources": 7,
+      "best_single": 11.33,
+      "single_source_error": {
+        "case9": 37.34,
+        "case14": 11.33,
+        "case24": 38.03,
+        "case30": 67.74,
+        "case39": 17.79,
+        "case89pegase": 17.06,
+        "case118": 12.98
+      },
+      "single_source_score": {
+        "case9": 36.4,
+        "case14": 14.43,
+        "case24": 25.47,
+        "case30": 57.67,
+        "case39": 16.71,
+        "case89pegase": 18.43,
+        "case118": 12.73
+      },
+      "single_source_prior_error": {
+        "case9": 36.13,
+        "case14": 13.99,
+        "case24": 25.4,
+        "case30": 57.4,
+        "case39": 16.45,
+        "case89pegase": 18.11,
+        "case118": 12.4
+      },
+      "bestk": {
+        "1": {
+          "score": 12.98,
+          "size": 12.98,
+          "random": 28.89,
+          "oracle": 11.33,
+          "regret_score": 1.66,
+          "regret_size": 1.66,
+          "score_set": [
+            "case118"
+          ],
+          "size_set": [
+            "case118"
+          ]
+        }
+      }
+    },
+    "case300": {
+      "references": {
+        "role_mean": 25.62,
+        "copy_vg": 20.1,
+        "interpolate_vg": 23.28
+      },
+      "n_sources": 8,
+      "best_single": 26.92,
+      "single_source_error": {
+        "case9": 30.88,
+        "case14": 29.01,
+        "case24": 39.91,
+        "case30": 49.38,
+        "case39": 33.09,
+        "case89pegase": 26.92,
+        "case118": 30.16,
+        "case_illinois200": 27.55
+      },
+      "single_source_score": {
+        "case9": 31.56,
+        "case14": 26.78,
+        "case24": 26.95,
+        "case30": 46.09,
+        "case39": 33.48,
+        "case89pegase": 26.26,
+        "case118": 30.41,
+        "case_illinois200": 26.96
+      },
+      "single_source_prior_error": {
+        "case9": 31.43,
+        "case14": 26.54,
+        "case24": 26.69,
+        "case30": 46.25,
+        "case39": 33.03,
+        "case89pegase": 26.04,
+        "case118": 29.99,
+        "case_illinois200": 26.52
+      },
+      "bestk": {
+        "1": {
+          "score": 26.92,
+          "size": 27.55,
+          "random": 33.36,
+          "oracle": 26.92,
+          "regret_score": 0.0,
+          "regret_size": 0.63,
+          "score_set": [
+            "case89pegase"
+          ],
+          "size_set": [
+            "case_illinois200"
+          ]
+        }
+      }
+    },
+    "case1354pegase": {
+      "references": {
+        "role_mean": 27.41,
+        "copy_vg": 23.76,
+        "interpolate_vg": 9.56
+      },
+      "n_sources": 9,
+      "best_single": 18.81,
+      "single_source_error": {
+        "case9": 50.02,
+        "case14": 27.07,
+        "case24": 49.44,
+        "case30": 76.95,
+        "case39": 22.25,
+        "case89pegase": 28.83,
+        "case118": 18.81,
+        "case_illinois200": 21.6,
+        "case300": 33.38
+      },
+      "single_source_score": {
+        "case9": 49.48,
+        "case14": 28.9,
+        "case24": 40.29,
+        "case30": 69.94,
+        "case39": 18.01,
+        "case89pegase": 33.33,
+        "case118": 19.26,
+        "case_illinois200": 21.81,
+        "case300": 31.92
+      },
+      "single_source_prior_error": {
+        "case9": 48.61,
+        "case14": 28.25,
+        "case24": 39.64,
+        "case30": 68.93,
+        "case39": 18.1,
+        "case89pegase": 32.64,
+        "case118": 19.17,
+        "case_illinois200": 21.61,
+        "case300": 31.35
+      },
+      "bestk": {
+        "1": {
+          "score": 22.25,
+          "size": 33.38,
+          "random": 36.48,
+          "oracle": 18.81,
+          "regret_score": 3.44,
+          "regret_size": 14.57,
+          "score_set": [
+            "case39"
+          ],
+          "size_set": [
+            "case300"
+          ]
+        }
+      }
+    }
   }
 }

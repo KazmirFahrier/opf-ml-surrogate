@@ -7,10 +7,12 @@ from pathlib import Path
 import joblib
 
 from .models import build_model
+from .utils import set_seed
 
 
 def train_model(name: str, split, cfg) -> dict:
     """Train one model; return a small record with fit time + the model object."""
+    set_seed(cfg["split"]["seed"])            # start weights and batches of the neural network
     model = build_model(name, cfg)
     t0 = time.perf_counter()
     model.fit(split)
