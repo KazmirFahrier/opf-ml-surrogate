@@ -73,7 +73,7 @@
       "single_source_error": {
         "case9": 29.29,
         "case14": 30.84,
-        "case24": 43.67,
+        "case24": 49.24,
         "case30": 50.28,
         "case39": 18.37,
         "case89pegase": 18.48
@@ -98,7 +98,7 @@
         "1": {
           "score": 18.37,
           "size": 18.48,
-          "random": 37.44,
+          "random": 32.75,
           "oracle": 18.37,
           "regret_score": 0.0,
           "regret_size": 0.11,
@@ -122,7 +122,7 @@
       "single_source_error": {
         "case9": 37.34,
         "case14": 11.33,
-        "case24": 50.16,
+        "case24": 38.03,
         "case30": 67.74,
         "case39": 17.79,
         "case89pegase": 17.06,
@@ -150,7 +150,7 @@
         "1": {
           "score": 12.98,
           "size": 12.98,
-          "random": 50.84,
+          "random": 28.89,
           "oracle": 11.33,
           "regret_score": 1.66,
           "regret_size": 1.66,
@@ -174,7 +174,7 @@
       "single_source_error": {
         "case9": 30.88,
         "case14": 29.01,
-        "case24": 49.72,
+        "case24": 39.91,
         "case30": 49.38,
         "case39": 33.09,
         "case89pegase": 26.92,
@@ -205,7 +205,7 @@
         "1": {
           "score": 26.92,
           "size": 27.55,
-          "random": 37.54,
+          "random": 33.36,
           "oracle": 26.92,
           "regret_score": 0.0,
           "regret_size": 0.63,
@@ -229,7 +229,7 @@
       "single_source_error": {
         "case9": 50.02,
         "case14": 27.07,
-        "case24": 55.39,
+        "case24": 49.44,
         "case30": 76.95,
         "case39": 22.25,
         "case89pegase": 28.83,
@@ -263,7 +263,7 @@
         "1": {
           "score": 22.25,
           "size": 33.38,
-          "random": 21.1,
+          "random": 36.48,
           "oracle": 18.81,
           "regret_score": 3.44,
           "regret_size": 14.57,

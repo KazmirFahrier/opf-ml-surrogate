@@ -10,15 +10,15 @@
  "seeds": 5,
  "uses_vg": false,
  "references": {
-  "role_mean": 26.07,
-  "copy_vg": 20.53,
-  "interpolate_vg": 23.13
+  "role_mean": 26.55,
+  "copy_vg": 21.04,
+  "interpolate_vg": 23.2
  },
  "rows": {
   "scale-robust": {
-   "mean": 26.35,
-   "std": 0.15,
-   "ensemble": 25.73
+   "mean": 25.95,
+   "std": 0.32,
+   "ensemble": 25.51
   }
  }
 }
