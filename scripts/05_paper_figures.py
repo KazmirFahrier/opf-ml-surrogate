@@ -64,13 +64,17 @@ def _bars(ax, d, value, models, label=True):
     ax.grid(axis="x", visible=False)
 
 
+def _legend_above(ax, ncol, y=1.0, **kw):
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, y), ncol=ncol, fontsize=9, frameon=False, **kw)
+
+
 def accuracy(res, base):
     both = pd.concat([res, base], ignore_index=True)
     fig, ax = plt.subplots(figsize=(7.2, 3.8))
     _bars(ax, both, "mae_pg", [*MODELS, "total_demand", "xgboost_total"])
     ax.set_yscale("log")
     ax.set_ylabel("error of generator power (MW, log scale)")
-    ax.legend(ncol=2, fontsize=8.5)
+    _legend_above(ax, 3)
     return fig
 
 
@@ -79,8 +83,8 @@ def optimality_gap(res, base):
     _bars(ax, res, "opt_gap_mean_pct", MODELS)
     ax.axhline(0, color="k", lw=0.8)
     ax.set_ylabel("mean cost gap to AC-OPF (%)")
-    ax.set_title("Below zero means that a limit was broken")
-    ax.legend(ncol=2, fontsize=9)
+    ax.set_xlabel("below zero means that a limit was broken")
+    _legend_above(ax, 4, columnspacing=1.0)
     return fig
 
 
@@ -92,7 +96,8 @@ def violation_rate(res, base):
         ax.set_title(title)
         ax.set_ylim(0, 105)
     axes[0].set_ylabel("test cases with a violation (%)")
-    axes[0].legend(fontsize=9)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, 0.97),
+               ncol=4, fontsize=9, frameon=False)
     return fig
 
 
@@ -130,7 +135,7 @@ def n1_security(n1):
                   [f"{g}\noptimum {100 * n1.loc[n1['grid'] == g, 'n1_secure_opf'].mean():.0f}%" for g in grids])
     ax.grid(axis="x", visible=False)
     ax.set_ylabel("survived outages, model minus optimum\n(percentage points, 95% interval)")
-    ax.legend(ncol=2, fontsize=9)
+    _legend_above(ax, 4, columnspacing=1.0)
     return fig
 
 
@@ -187,10 +192,10 @@ def voltage_transfer(studies):
         ax.grid(axis="y", visible=False)
         ax.set_xlabel("voltage error (0.001 pu)")
         ax.set_title(title)
-    axes[0][0].legend(handles=[plt.Rectangle((0, 0), 1, 1, color="#8a8a8a", label="no training"),
-                               plt.Rectangle((0, 0), 1, 1, color=COLOR["linear"], label="network, average of 5")],
-                      loc="lower right", fontsize=8.5)
     fig.tight_layout()
+    fig.legend(handles=[plt.Rectangle((0, 0), 1, 1, color="#8a8a8a", label="no training"),
+                        plt.Rectangle((0, 0), 1, 1, color=COLOR["linear"], label="network, average of 5")],
+               loc="lower center", bbox_to_anchor=(0.5, 0.98), ncol=2, fontsize=9, frameon=False)
     return fig
 
 
