@@ -7,16 +7,17 @@ apply to the unseen 39-bus grid) but fails *out-of-scale*: a model trained only
 on small grids (14/30/39 buses) does worse than a role-mean baseline when
 applied zero-shot to the much larger 118-bus grid.
 
-Why. The optimal-voltage response to injections is, to first order, a *global*
-operator: linearising the power-flow equations gives dV ~ B^{-1} dP, where B is
-the (susceptance-weighted) network Laplacian. B^{-1} is dense -- every bus feels
-every injection. A K-layer message-passing network can only represent a
-degree-K polynomial in the aggregation operator, i.e. the first K terms of the
-Neumann/Jacobi expansion of that inverse. On a small grid (diameter ~3) three
-hops already span the system, so a shallow GCN suffices; on a 118-bus grid the
-diameter is larger, so a shallow model trained on small grids never learned the
-long-range coupling it now needs. The fixes are therefore (a) *depth* -- more
-message-passing steps = more terms of the inverse -- and (b) an explicit
+Why. The voltage response to injections is, to first order, a *global* operator.
+In the decoupled linear power flow, active power sets the angles
+(dtheta ~ B'^{-1} dP) and reactive power sets the magnitudes (dV ~ B''^{-1} dQ),
+where both matrices come from the susceptance-weighted network Laplacian with the
+voltage-controlled buses removed. A sparse matrix of a connected network has a
+dense inverse: every bus feels every injection. A K-layer message-passing network
+sees K hops, which is an intuition for depth, not a proof (the row-normalised
+averaging used here is not that matrix). The largest hop distances are 5 on
+case14, 6 on case30, 10 on case39 and 14 on case118, so three hops do not even
+span the small training grids. The fixes tried are therefore (a) *depth* -- more
+message-passing steps = more reach -- and (b) an explicit
 *global-context channel* that gives every bus an O(1)-hop path to a system-wide
 summary (a learned proxy for the slack reference and aggregate demand), which is
 diameter-independent and hence scale-robust.

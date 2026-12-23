@@ -2,7 +2,8 @@
 
 Column groups
 -------------
-inputs   : p_*, q_*        (demand)
+inputs   : p_*, q_*        (demand), plus p_total and q_total when
+                           split.total_demand_feature is on
 targets  : pg_*, vg_*      when target == 'gen_setpoints'
            vm_*, va_*      when target == 'bus_voltages'
 
@@ -62,7 +63,16 @@ class SplitData:
         return self.y_scaler.inverse_transform(y_scaled)
 
 
+def add_total_demand(df: pd.DataFrame) -> pd.DataFrame:
+    """Add total active and reactive demand, one column each."""
+    p = [c for c in df.columns if c.startswith("p_")]
+    q = [c for c in df.columns if c.startswith("q_")]
+    return df.assign(p_total=df[p].sum(axis=1), q_total=df[q].sum(axis=1))
+
+
 def build_splits(df: pd.DataFrame, target: str, split_cfg: dict) -> SplitData:
+    if split_cfg.get("total_demand_feature", False):
+        df = add_total_demand(df)
     in_cols = input_columns(df)
     out_cols = target_columns(df, target)
 

@@ -19,6 +19,10 @@ The returned base dispatch is deployed; the per-contingency corrections dPg^k
 are applied only if that outage occurs. Corrective SC secures far more
 contingencies than preventive and can render grids securable that preventive
 cannot.
+
+"Securable" here always means in the DC model with ``margin`` applied to the
+ratings. A grid that fails at margin 0.9 may still be securable at its full
+ratings, as case30 is (scripts/16_case30_feasibility.py).
 """
 from __future__ import annotations
 
@@ -34,7 +38,9 @@ from pandapower.pypower.idx_brch import RATE_A
 from pandapower.pypower.idx_bus import PD
 from pandapower.pypower.idx_gen import PMAX, PMIN, GEN_BUS
 
-from .scdcopf import _quad_costs
+from .contingency import solve_outage
+from .feasibility import constraint_report
+from .scdcopf import _quad_costs, redispatchable_outages
 
 warnings.filterwarnings("ignore")
 
@@ -66,8 +72,7 @@ def solve_corrective_scdcopf(net, island_set=None, margin=0.9, penalty=1e3,
     A = PTDF @ C
     f0 = -PTDF @ Pd
 
-    island_set = island_set or set()
-    ks = [k for k in range(nl) if k not in island_set and np.all(np.isfinite(LODF[:, k]))]
+    ks = redispatchable_outages(branch, PTDF, LODF, island_set)
     nc = len(ks)
 
     # variable layout: Pg0 [ng] | dPg^j [ng]*nc | t_j [nc]
@@ -139,10 +144,10 @@ def solve_corrective_scdcopf(net, island_set=None, margin=0.9, penalty=1e3,
     import osqp
     prob = osqp.OSQP()
     prob.setup(P=P, q=q, A=A_all, l=lo_all, u=hi_all, verbose=False,
-               eps_abs=1e-5, eps_rel=1e-5, max_iter=12000, polishing=True)
+               eps_abs=1e-5, eps_rel=1e-5, max_iter=50000, polishing=True)
     r = prob.solve()
     ok = str(r.info.status) in ("solved", "solved inaccurate", "solved_inaccurate")
-    out = {"success": bool(ok), "n_contingencies": nc, "cost_qp": float("nan"),
+    out = {"success": bool(ok), "status": str(r.info.status), "n_contingencies": nc, "cost_qp": float("nan"),
            "total_slack": float("nan"), "corrections": {}}
     if not ok:
         return out
@@ -158,3 +163,27 @@ def solve_corrective_scdcopf(net, island_set=None, margin=0.9, penalty=1e3,
     if len(net.gen):
         net.gen["p_mw"] = Pg0[1:1 + len(net.gen)]
     return out
+
+
+def corrective_n1(net, result, island_set) -> dict:
+    """AC check of a corrective solution over non-islanding line outages.
+
+    For every outage the redispatch planned for it is applied before the power
+    flow. Returns the share of outages without an overload (``thermal``) and
+    without any voltage or loading violation (``network``).
+    """
+    base = net.gen["p_mw"].to_numpy(copy=True)
+    thermal = network = considered = 0
+    for ln in net.line.index:
+        if ln in island_set:
+            continue
+        considered += 1
+        step = result["corrections"].get(int(ln))
+        if step is not None:
+            net.gen["p_mw"] = base + step[1:1 + len(base)]
+        if solve_outage(net, ln):
+            rep = constraint_report(net)
+            thermal += rep["thermal_violations"] == 0
+            network += not rep["network_violation"]
+        net.gen["p_mw"] = base
+    return {"thermal": thermal / considered, "network": network / considered, "n": considered}

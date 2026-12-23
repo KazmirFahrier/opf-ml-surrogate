@@ -4,15 +4,21 @@ The tabular models predict a fixed-length generator-setpoint vector, so a model
 trained on one grid cannot be applied to another. A GNN instead predicts a
 *per-bus* quantity (here the optimal voltage magnitude) from per-bus features
 and the network graph, sharing weights across nodes. Because it operates on the
-graph, one trained model applies to grids of any size and topology -- we train
-on the 14-, 30- and 39-bus systems and apply the identical model, unchanged, to
-the unseen 118-bus system.
+graph, one trained model applies to grids of any size and topology. Script 09
+trains on the 14-, 30- and 118-bus systems and applies the identical model to the
+unseen 39-bus system; script 10 trains on 14, 30 and 39 and applies it to 118.
 
 Representation
 --------------
-nodes    : buses. features = [Pd, Qd, is_gen, is_slack] (demand + role).
+nodes    : buses. features = [Pd, Qd, Pg, Vg, is_gen, is_slack] (demand,
+           dispatch, role).
 edges    : lines and transformers (undirected).
 target   : optimal voltage magnitude Vm (per unit) at each bus.
+
+Vg is the optimal voltage setpoint of the generator at that bus, so at generator
+buses the input already holds the target. A fair reference must use it too: see
+voltage_baselines.py, whose training-free rules beat this network on the 118- and
+300-bus grids. ``use_vg=False`` hides it, and the task becomes real prediction.
 
 The model is a 3-layer GCN (H <- ReLU(A_norm H W)) with a linear head, where
 A_norm is the symmetric-mean-aggregation adjacency with self-loops. Feature
@@ -72,8 +78,15 @@ class GridGraph:
         self.A_res = (Wr / dwr[:, None]).astype(np.float32)   # resistance-weighted (voltage/LinDistFlow)
 
         self.is_gen = np.zeros(n, np.float32)
-        for b in net.gen["bus"].tolist() + net.sgen["bus"].tolist():
+        for b in net.gen["bus"].tolist():
             self.is_gen[self.idx[b]] = 1.0
+        # Static generators inject a fixed power and do not control the voltage,
+        # so they count as injections, not as generator buses.
+        self.static_p = np.zeros(n, np.float32)
+        self.static_q = np.zeros(n, np.float32)
+        for _, r in net.sgen[net.sgen["in_service"]].iterrows():
+            self.static_p[self.idx[r["bus"]]] += float(r["p_mw"]) * float(r["scaling"])
+            self.static_q[self.idx[r["bus"]]] += float(r["q_mvar"]) * float(r["scaling"])
         self.is_slack = np.zeros(n, np.float32)
         for b in net.ext_grid["bus"].tolist():
             self.is_slack[self.idx[b]] = 1.0
@@ -85,8 +98,11 @@ class GridGraph:
         nl = net.load["p_mw"].abs()
         self.pscale = float(nl[nl > 0].mean()) if (nl > 0).any() else 1.0
 
-    def features(self, row) -> np.ndarray:
+    def features(self, row, use_vg: bool = True) -> np.ndarray:
         """Node feature matrix [N,6]: [Pd, Qd, Pg, Vg, is_gen, is_slack].
+
+        Qd is net of static generators' reactive power, and Pg includes their
+        active power. With ``use_vg=False`` the Vg column is zero everywhere.
 
         Including the dispatch (Pg, Vg) turns the task into a *learned power
         flow* -- a physical, grid-independent map from injections to voltages --
@@ -101,6 +117,10 @@ class GridGraph:
         for gi, bi in self.gen_bus.items():
             Pg[bi] += float(row.get(f"pg_{gi}", 0.0))
             Vg[bi] = float(row.get(f"vg_{gi}", 0.0))
+        Pg += self.static_p
+        Qd -= self.static_q
+        if not use_vg:
+            Vg[:] = 0.0
         s = self.pscale
         return np.stack([Pd / s, Qd / s, Pg / s, Vg, self.is_gen, self.is_slack], axis=1)
 

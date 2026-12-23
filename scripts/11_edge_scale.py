@@ -14,15 +14,15 @@ Extends the out-of-scale study of script 10 in two ways:
 
 2. An edge-conditioned model (opfml/gnn2.build_edge_model) that aggregates over
    both a susceptance-weighted (A_phys) and a resistance-weighted (A_res)
-   operator -- LinDistFlow says dV ~ rP + xQ, so voltage needs an r-channel too
-   -- with an optional per-operator attention gate. Finding: it does not improve
+   operator (LinDistFlow says dV ~ rP + xQ, so voltage needs an r-channel too)
+   with an optional per-operator attention gate. Finding: it does not improve
    on the single-operator scale-robust model, on either case118 or case300 --
    evidence that the barrier is data scale/diversity, not model capacity.
 
     python scripts/11_edge_scale.py --test case300 \
         --train case14 case30 case39 --data data/{grid}_wb.parquet --seeds 5
 
-Requires datasets from 01_generate_data.py (rows carry vm_* and pg_/vg_*).
+Requires wide-band datasets: 01_generate_data.py --grid <grid> --wide_band.
 """
 import argparse
 
@@ -33,12 +33,13 @@ from opfml.datagen import load_table
 from opfml.gnn import GridGraph, fit_scaler, apply_scaler
 from opfml.gnn2 import (build_scale_model, build_edge_model,
                         slack_hops, role_means, role_prior)
+from opfml.voltage_baselines import reference_errors
 
 
-def _load(grid, n, tmpl):
+def _load(grid, n, tmpl, use_vg=True):
     df = load_table(tmpl.format(grid=grid)).head(n)
     g = GridGraph(grid)
-    F = [g.features(df.iloc[i]) for i in range(len(df))]
+    F = [g.features(df.iloc[i], use_vg) for i in range(len(df))]
     Y = [g.target(df.iloc[i]) for i in range(len(df))]
     return g, F, Y
 
@@ -97,14 +98,16 @@ def main():
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--ntrain", type=int, default=180)
     ap.add_argument("--ntest", type=int, default=200)
+    ap.add_argument("--no_vg", action="store_true", help="hide the generator voltages from the network")
     args = ap.parse_args()
     seeds = list(range(args.seeds))
 
-    trains = [_load(x, args.ntrain, args.data) for x in args.train]
-    test = _load(args.test, args.ntest, args.data)
-    rm = role_means([(g, Y) for g, F, Y in trains])
-    base = 1000 * float(np.mean([np.abs(role_prior(test[0], rm) - y).mean() for y in test[2]]))
-    print(f"[edge] {'+'.join(args.train)} -> {args.test} | role-mean baseline {base:.1f} mV-pu")
+    trains = [_load(x, args.ntrain, args.data, not args.no_vg) for x in args.train]
+    test = _load(args.test, args.ntest, args.data, not args.no_vg)
+    refs = reference_errors(*_load(args.test, args.ntest, args.data),      # these always see Vg
+                            role_means([(g, Y) for g, F, Y in trains]))
+    print(f"[edge] {'+'.join(args.train)} -> {args.test} | no training (mpu): "
+          + "  ".join(f"{k} {1000 * v:.1f}" for k, v in refs.items()))
 
     _run("scale-robust +pe (x only)", lambda: build_scale_model(in_feat=8, layers=4),
          trains, test, ["A_phys"], seeds, args.epochs, multiop=False)

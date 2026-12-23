@@ -1,10 +1,12 @@
 """Load standard IEEE / PGLib-style benchmark grids via pandapower.
 
 We deliberately use pandapower's built-in ``networks`` module so the project
-runs with zero external data downloads. The same test systems (case14,
-case30, case57, case118) are the ones distributed as PGLib-OPF benchmarks and
-used by the NREL OPF-Learn datasets, so results are directly comparable to the
-literature.
+runs with zero external data downloads. The networks (case14, case30, case57,
+case118) share their topology and loads with the PGLib-OPF benchmarks and the
+NREL OPF-Learn datasets, but the limits differ. pandapower ships case14 and
+case118 with 9,900 MVA line ratings, which means no thermal limit at all, while
+PGLib-OPF assigns real ones. Results on these two grids therefore say nothing
+about thermal limits and are not directly comparable to PGLib-OPF results.
 """
 from __future__ import annotations
 
@@ -42,6 +44,27 @@ _LIMIT_RELAXATIONS = {
     "case_illinois200": {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
     "case1354pegase":   {"min_vm_pu": 0.90, "max_vm_pu": 1.10, "max_loading_percent": None, "relax_q": True},
 }
+
+
+# Voltage band and loading cap of the wide-band transfer study (scripts 11, 12).
+WIDE_BAND = (0.90, 1.10)
+WIDE_BAND_LOADING_PCT = 150.0
+
+
+def load_wide_band_grid(name: str):
+    """The grid with the limits of the wide-band transfer study.
+
+    Every grid gets the same 0.90-1.10 voltage band. Grids listed in
+    ``_LIMIT_RELAXATIONS`` keep their own thermal and reactive limits, because
+    no single thermal rule solves on all of them. The others get a 150% cap.
+    """
+    net = load_grid(name)
+    net.bus["min_vm_pu"], net.bus["max_vm_pu"] = WIDE_BAND
+    if name not in _LIMIT_RELAXATIONS:
+        net.line["max_loading_percent"] = WIDE_BAND_LOADING_PCT
+        if len(net.trafo):
+            net.trafo["max_loading_percent"] = WIDE_BAND_LOADING_PCT
+    return net
 
 
 def load_grid(name: str):

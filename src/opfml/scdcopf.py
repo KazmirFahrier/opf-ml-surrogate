@@ -35,7 +35,7 @@ import pandapower as pp
 
 from pandapower.pypower.makePTDF import makePTDF
 from pandapower.pypower.makeLODF import makeLODF
-from pandapower.pypower.idx_brch import RATE_A
+from pandapower.pypower.idx_brch import F_BUS, RATE_A, T_BUS
 from pandapower.pypower.idx_bus import PD
 from pandapower.pypower.idx_gen import PMAX, PMIN, GEN_BUS
 
@@ -61,6 +61,27 @@ def _quad_costs(net, ppc, gen_bus_internal):
         c1[i] = c1_by_bus.get(b, 1.0)
         c2[i] = c2_by_bus.get(b, 0.0)
     return c1, c2
+
+
+def redispatchable_outages(branch, PTDF, LODF, island_set=None, tol=1e-6):
+    """Branch outages that leave the grid connected, so redispatch can act on them.
+
+    When a branch is the only link between two parts of the grid, all power
+    between its ends flows through it: h = PTDF[k, from] - PTDF[k, to] equals 1
+    and the LODF column divides by 1 - h = 0. In floating point 1 - h can come
+    out as 1e-16 instead of 0. The column is then finite but holds rounding
+    noise, so ``isfinite`` alone lets false outages through (two generator
+    transformers on case39). Test the denominator against a tolerance instead.
+    """
+    island_set = island_set or set()
+    rows = np.arange(branch.shape[0])
+    f = branch[:, F_BUS].real.astype(int)
+    t = branch[:, T_BUS].real.astype(int)
+    denominator = 1.0 - (PTDF[rows, f] - PTDF[rows, t])
+    return [int(k) for k in rows
+            if k not in island_set
+            and abs(denominator[k]) > tol
+            and np.all(np.isfinite(LODF[:, k]))]
 
 
 def solve_scdcopf(net, enforce_n1=True, island_set=None, margin=0.9,
@@ -91,10 +112,7 @@ def solve_scdcopf(net, enforce_n1=True, island_set=None, margin=0.9,
     ks = []                                        # contingencies to enforce
     if enforce_n1:
         LODF = makeLODF(branch, PTDF)
-        island_set = island_set or set()
-        for k in range(nl):
-            if k not in island_set and np.all(np.isfinite(LODF[:, k])):
-                ks.append(k)
+        ks = redispatchable_outages(branch, PTDF, LODF, island_set)
     nc = len(ks) if soft else 0                    # one slack per contingency
     nx = ng + nc
 
@@ -135,10 +153,10 @@ def solve_scdcopf(net, enforce_n1=True, island_set=None, margin=0.9,
     import osqp
     prob = osqp.OSQP()
     prob.setup(P=P, q=q, A=A_all, l=lo_all, u=hi_all, verbose=False,
-               eps_abs=1e-5, eps_rel=1e-5, max_iter=10000, polishing=True)
+               eps_abs=1e-5, eps_rel=1e-5, max_iter=50000, polishing=True)
     r = prob.solve()
     ok = str(r.info.status) in ("solved", "solved inaccurate", "solved_inaccurate")
-    out = {"success": bool(ok), "n_contingencies": len(ks),
+    out = {"success": bool(ok), "status": str(r.info.status), "n_contingencies": len(ks),
            "cost_qp": float("nan"), "total_slack": float("nan")}
     if not ok:
         return out

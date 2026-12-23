@@ -15,22 +15,18 @@ from __future__ import annotations
 
 import warnings
 
-import numpy as np
 import pandapower as pp
+
+from .contingency import solve_outage
+from .feasibility import constraint_report, reconstruct
 
 warnings.filterwarnings("ignore")
 
 
 def _violations(net):
     """(thermal_violation, voltage_violation) booleans for the current PF."""
-    vm = net.res_bus["vm_pu"].to_numpy()
-    v = ((vm < net.bus["min_vm_pu"].to_numpy() - 1e-4) |
-         (vm > net.bus["max_vm_pu"].to_numpy() + 1e-4)).any()
-    ll = net.res_line["loading_percent"].to_numpy()
-    th = (ll > 100.5).any()
-    if len(net.res_trafo):
-        th = th or (net.res_trafo["loading_percent"].to_numpy() > 100.5).any()
-    return bool(th), bool(v)
+    rep = constraint_report(net)
+    return rep["thermal_violations"] > 0, rep["v_violations"] > 0
 
 
 def _corrective_voltage_ok(net):
@@ -69,20 +65,14 @@ def ac_n1_security(net, island_set, corrective_voltage=False):
     With ``corrective_voltage`` the voltage-only failures are retried with a
     reactive re-optimisation before being counted insecure.
     """
-    try:
-        pp.runpp(net, init="flat")
-    except Exception:
+    if not reconstruct(net):
         return {"secure": float("nan")}
     secure = thermal_fail = voltage_fail = considered = 0
     for l in net.line.index:
         if l in island_set:
             continue
-        net.line.at[l, "in_service"] = False
-        conv = False
-        try:
-            pp.runpp(net, init="flat"); conv = bool(net.converged)
-        except Exception:
-            conv = False
+        conv = solve_outage(net, l)
+        net.line.at[l, "in_service"] = False       # still out for the voltage control
         considered += 1
         ok = False
         if conv:

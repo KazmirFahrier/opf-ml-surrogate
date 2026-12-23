@@ -1,8 +1,8 @@
-"""End-to-end smoke test on a tiny dataset.
+"""Smoke test of the pipeline, and checks of the physics the results rest on.
 
 Runs the full pipeline (grid -> sample -> OPF -> split -> train -> physics
-eval) on ~40 samples of case9 so CI finishes in seconds. Any structural
-breakage in the pipeline fails here.
+eval) on ~40 samples of case9. The other tests compare the security code and the
+limit checks with direct calculations on small cases. Takes about a minute.
 
 Run directly:   python tests/test_smoke.py
 Run with pytest: pytest -q
@@ -148,7 +148,120 @@ def test_regime_selection_helpers():
     assert score_matched < score_mismatched
 
 
+def _dc_matrices(grid):
+    import pandapower as pp
+    from pandapower.pypower.makeLODF import makeLODF
+    from pandapower.pypower.makePTDF import makePTDF
+    net = load_grid(grid)
+    pp.rundcpp(net)
+    ppc = net["_ppc"]
+    ptdf = makePTDF(ppc["baseMVA"], ppc["bus"], ppc["branch"])
+    return net, ppc["branch"], ptdf, makeLODF(ppc["branch"], ptdf)
+
+
+def test_secure_dispatch_uses_real_outages_only():
+    """An outage that cuts off a generator must not enter the secure QP.
+
+    On case39 two of these have a finite LODF column made of rounding noise.
+    The graph decides here, independently of the PTDF arithmetic.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from opfml.contingency import islanding_lines
+    from opfml.scdcopf import redispatchable_outages
+
+    net, branch, ptdf, lodf = _dc_matrices("case39")
+    f, t = branch[:, 0].real.astype(int), branch[:, 1].real.astype(int)
+    n = ptdf.shape[1]
+    connected = []
+    for k in range(len(branch)):
+        rest = np.arange(len(branch)) != k
+        graph = coo_matrix((np.ones(rest.sum()), (f[rest], t[rest])), shape=(n, n))
+        if connected_components(graph, directed=False)[0] == 1:
+            connected.append(k)
+    assert redispatchable_outages(branch, ptdf, lodf, islanding_lines(net)) == connected
+    assert len(connected) == 35
+
+
+def test_lodf_matches_a_direct_solve():
+    """Flows after an outage from the LODF equal a DC power flow without the line."""
+    import pandapower as pp
+    from opfml.scdcopf import redispatchable_outages
+    net, branch, ptdf, lodf = _dc_matrices("case30")
+    before = net.res_line["p_from_mw"].to_numpy(copy=True)
+    for k in [k for k in redispatchable_outages(branch, ptdf, lodf) if k < len(net.line)][::6]:
+        net.line.at[k, "in_service"] = False
+        pp.rundcpp(net)
+        after = net.res_line["p_from_mw"].to_numpy(copy=True)
+        net.line.at[k, "in_service"] = True
+        others = np.arange(len(before)) != k
+        predicted = before + lodf[: len(before), k].real * before[k]
+        assert np.abs(predicted - after)[others].max() < 1e-6
+
+
+def test_limit_check_sees_generator_limits():
+    """The optimum passes the check. A reactive or slack overload does not."""
+    import pandapower as pp
+    from opfml.datagen import _solve_one
+    from opfml.feasibility import apply_gen_setpoints, constraint_report, reconstruct
+    net = load_grid("case39")
+    solution = _solve_one(net)
+    apply_gen_setpoints(net, solution, clip=False)
+    assert reconstruct(net) and not constraint_report(net)["any_violation"]
+
+    g = net.gen.index[0]
+    net.gen.at[g, "max_q_mvar"] = net.res_gen.at[g, "q_mvar"] - 5.0
+    rep = constraint_report(net)
+    assert rep["reactive_violation"] and not rep["network_violation"]
+    assert abs(rep["q_max_mvar"] - 5.0) < 1e-6
+
+    net = load_grid("case39")
+    apply_gen_setpoints(net, solution, clip=False)
+    net.ext_grid["max_p_mw"] = net.ext_grid["max_p_mw"].clip(upper=100.0)
+    pp.runpp(net)
+    assert constraint_report(net)["slack_p_violation"]
+
+
+def test_n1_compares_the_same_outages():
+    """A model that returns the optimum must score a gap of exactly zero."""
+    from opfml.dataset import build_splits
+    from opfml.evaluate import n1_metrics
+
+    class Optimum:
+        def predict(self, X):
+            return split.y_test[:len(X)]
+
+    cfg = _tiny_cfg()
+    cfg.update(grid="case30", data={**cfg["data"], "n_samples": 12, "load_scale_low": 0.8,
+                                    "load_scale_high": 0.9, "raw_path": "artifacts_test/case30.parquet"})
+    split = build_splits(generate_dataset(cfg), cfg["target"], cfg["split"])
+    bundle = {"name": "optimum", "model": Optimum(), "y_scaler": split.y_scaler,
+              "target_cols": split.target_cols}
+    r = n1_metrics(bundle, split, cfg, m_samples=2, k_contingencies=6)
+    assert r["n1_n_eval"] == 2 and abs(r["n1_gap"]) < 1e-9
+
+
+def test_generator_flag_and_voltage_references():
+    """Static generators are not generator buses, and copying Vg uses the input."""
+    from opfml.gnn import GridGraph
+    from opfml.voltage_baselines import copy_vg, interpolate_vg
+    net, g = load_grid("case300"), GridGraph("case300")
+    static_only = set(net.sgen["bus"]) - set(net.gen["bus"]) - set(net.ext_grid["bus"])
+    assert static_only and not any(g.is_gen[g.idx[b]] for b in static_only)
+    row = {f"vg_{i}": 1.0 + 0.001 * k for k, i in enumerate(net.gen.index)}
+    X = g.features(row)
+    at_gen = g.is_gen > 0
+    assert (X[at_gen, 3] > 0).all() and (g.features(row, use_vg=False)[:, 3] == 0).all()
+    copied = copy_vg(g, X, {"s": 1.0, "g": 1.0, "l": 0.99})
+    assert np.allclose(copied[at_gen], X[at_gen, 3]) and np.allclose(copied[~at_gen & (g.is_slack == 0)], 0.99)
+    filled = interpolate_vg(g, X, 1.0)
+    known = [1.0, *X[at_gen, 3]]
+    assert min(known) - 1e-9 <= filled.min() and filled.max() <= max(known) + 1e-9
+
+
 if __name__ == "__main__":
-    test_grid_loads(); test_sampling_shapes(); test_end_to_end()
-    test_scale_gnn_forward(); test_case300_loads(); test_regime_selection_helpers()
+    for name, test in list(globals().items()):
+        if name.startswith("test_") and callable(test):
+            test()
+            print("ok ", name)
     print("all smoke tests passed")

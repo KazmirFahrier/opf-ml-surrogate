@@ -18,8 +18,12 @@ An earlier version of this module conflated the two: it ran a power flow on
 every outage, warm-started from the previous result, and counted any
 non-convergence as insecure. Islanding outages then both counted as insecure and
 corrupted the warm-start for subsequent outages, cascading into massive spurious
-divergence and badly understated security. Detecting islanding up-front and
-using a flat start per contingency fixes this.
+divergence and badly understated security. Islanding outages are now detected
+up front, and every outage is solved from a flat start, so no result depends on
+the outage before it.
+
+Only line outages are screened. Losing a transformer or a generator is not
+simulated here, although transformer *loading* is checked after every outage.
 """
 from __future__ import annotations
 
@@ -52,10 +56,61 @@ def islanding_lines(net) -> set:
     return out
 
 
+def draw_outages(net, max_contingencies: int | None = None,
+                 rng: np.random.Generator | None = None) -> list:
+    """The line outages to screen: all lines, or a random draw of them.
+
+    To compare two dispatches, draw once and pass the same list to both.
+    """
+    lines = [int(ln) for ln in net.line.index[net.line["in_service"]]]
+    if max_contingencies is None or len(lines) <= max_contingencies:
+        return lines
+    rng = rng or np.random.default_rng(0)
+    return [int(ln) for ln in rng.choice(lines, size=max_contingencies, replace=False)]
+
+
+def solve_outage(net, ln) -> bool:
+    """AC power flow without line ``ln``, from a flat start. True if it solves."""
+    net.line.at[ln, "in_service"] = False
+    try:
+        pp.runpp(net, calculate_voltage_angles=True, init="flat")
+        return bool(net.converged)
+    except Exception:
+        return False
+    finally:
+        net.line.at[ln, "in_service"] = True
+
+
+def n1_thermal_rate(net, island_set: set, limit_pct: float = 100.5,
+                    lines: list | None = None) -> float:
+    """Share of non-islanding line outages that overload no line or transformer.
+
+    The measure used for the DC security study (scripts 07, 08 and 14), where
+    voltages are outside the model. Loading is compared with the nominal rating.
+    """
+    lines = draw_outages(net) if lines is None else lines
+    secure = considered = 0
+    for ln in lines:
+        if ln in island_set:
+            continue
+        considered += 1
+        if solve_outage(net, ln):
+            loading = np.concatenate([net.res_line["loading_percent"].to_numpy(),
+                                      net.res_trafo["loading_percent"].to_numpy()])
+            secure += bool((np.nan_to_num(loading) <= limit_pct).all())
+    return secure / considered if considered else float("nan")
+
+
 def n1_security_rate(net, max_contingencies: int | None = None,
                      rng: np.random.Generator | None = None,
-                     island_set: set | None = None):
+                     island_set: set | None = None,
+                     lines: list | None = None):
     """Security of the current dispatch against single-line outages.
+
+    An outage counts as survived when the power flow solves and every bus
+    voltage and every line and transformer loading stays within its limit
+    (``network_violation`` in feasibility.py). Generator reactive limits are
+    not part of this test. ``lines`` fixes the outages to screen.
 
     Returns
     -------
@@ -66,37 +121,18 @@ def n1_security_rate(net, max_contingencies: int | None = None,
         n_considered       : number of non-islanding outages screened.
         islanding_fraction : fraction of screened outages that island the grid.
     """
-    lines = list(net.line.index)
-    if max_contingencies is not None and len(lines) > max_contingencies:
-        rng = rng or np.random.default_rng(0)
-        lines = list(rng.choice(lines, size=max_contingencies, replace=False))
+    if lines is None:
+        lines = draw_outages(net, max_contingencies, rng)
+    if island_set is None:
+        island_set = islanding_lines(net)
 
     secure, considered, islanding = 0, 0, 0
     for ln in lines:
-        if island_set is not None:
-            islanded = ln in island_set
-        else:
-            net.line.at[ln, "in_service"] = False
-            try:
-                islanded = len(unsupplied_buses(net)) > 0
-            except Exception:
-                islanded = False
-            net.line.at[ln, "in_service"] = True
-        if islanded:
+        if ln in island_set:
             islanding += 1
             continue
-        net.line.at[ln, "in_service"] = False
-        try:
-            # warm start from the base solution; safe now that islanding
-            # outages (the source of cascading divergence) are pre-filtered.
-            pp.runpp(net, init="results")
-            converged = bool(net.converged)
-        except Exception:
-            converged = False
-        net.line.at[ln, "in_service"] = True
-
         considered += 1
-        if converged and not constraint_report(net)["any_violation"]:
+        if solve_outage(net, ln) and not constraint_report(net)["network_violation"]:
             secure += 1
 
     n_screened = len(lines)

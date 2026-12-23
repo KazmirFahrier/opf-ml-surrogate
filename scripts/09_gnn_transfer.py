@@ -3,8 +3,11 @@
 
 Trains a graph neural network (opfml/gnn.py) to predict optimal bus voltages
 from per-bus features + the network graph. Reports (1) in-grid accuracy on a
-held-out split of a large grid and (2) zero-shot transfer to an unseen grid,
-each versus a per-bus-role mean baseline.
+held-out split of a large grid and (2) zero-shot transfer to an unseen grid.
+
+The network receives the optimal generator voltages Vg as an input. It is compared
+with three training-free rules (opfml/voltage_baselines.py): the per-role mean, which
+ignores Vg, and two rules that use it. ``--no_vg`` hides Vg from the network.
 
     python scripts/09_gnn_transfer.py --ingrid case118 \
         --train case14 case30 case118 --test case39
@@ -18,30 +21,28 @@ import numpy as np
 
 from opfml.datagen import load_table
 from opfml.gnn import GridGraph, build_model, fit_scaler, apply_scaler
+from opfml.gnn2 import role_means
+from opfml.voltage_baselines import reference_errors
 
 
-def _load(grid, n, data_tmpl):
+def _load(grid, n, data_tmpl, use_vg=True):
     df = load_table(data_tmpl.format(grid=grid)).head(n)
     g = GridGraph(grid)
-    F = [g.features(df.iloc[i]) for i in range(len(df))]
+    F = [g.features(df.iloc[i], use_vg) for i in range(len(df))]
     Y = [g.target(df.iloc[i]) for i in range(len(df))]
     return g, F, Y
 
 
-def _baseline(train_pairs, g_te, Y_te):
-    roles = {"s": [], "g": [], "l": []}
-    for g, Y in train_pairs:
-        for y in Y:
-            for b in range(len(g.buses)):
-                r = "s" if g.is_slack[b] else ("g" if g.is_gen[b] else "l")
-                roles[r].append(y[b])
-    rm = {k: float(np.mean(v)) for k, v in roles.items() if v}
-    e = []
-    for y in Y_te:
-        yb = np.array([rm["s"] if g_te.is_slack[b] else (rm["g"] if g_te.is_gen[b] else rm["l"])
-                       for b in range(len(g_te.buses))])
-        e.append(np.abs(yb - y).mean())
-    return float(np.mean(e))
+def _references(train_sets, grid, cases, n, data_tmpl):
+    """Errors in mpu of the training-free rules. They always see Vg."""
+    g, F, Y = _load(grid, n, data_tmpl)
+    F, Y = ([a[i] for i in cases] for a in (F, Y))
+    r = reference_errors(g, F, Y, role_means([(tg, tY) for tg, _, tY in train_sets]))
+    return {k: 1000 * v for k, v in r.items()}
+
+
+def _show(refs):
+    return "  ".join(f"{k} {v:.1f}" for k, v in refs.items())
 
 
 def _train_eval(train_sets, test_set, epochs, adj="A_phys"):
@@ -65,7 +66,7 @@ def _train_eval(train_sets, test_set, epochs, adj="A_phys"):
     with torch.no_grad():
         for X, A, y in tests:
             e.append(np.abs(model(X, A).numpy() - y.numpy()).mean())
-    return float(np.mean(e)), _baseline([(g, Y) for g, F, Y in train_sets], g_te, Y_te)
+    return float(np.mean(e))
 
 
 def main():
@@ -75,24 +76,29 @@ def main():
     ap.add_argument("--test", default="case39")
     ap.add_argument("--data", default="data/{grid}_raw.parquet")
     ap.add_argument("--epochs", type=int, default=110)
+    ap.add_argument("--no_vg", action="store_true", help="hide the generator voltages from the network")
     args = ap.parse_args()
+    use_vg = not args.no_vg
 
-    g, F, Y = _load(args.ingrid, 400, args.data)
+    g, F, Y = _load(args.ingrid, 400, args.data, use_vg)
     idx = np.arange(len(F)); np.random.default_rng(0).shuffle(idx)
     tr, te = idx[:int(0.75 * len(idx))], idx[int(0.75 * len(idx)):]
-    ig_g, ig_b = _train_eval([(g, [F[i] for i in tr], [Y[i] for i in tr])],
-                             (g, [F[i] for i in te], [Y[i] for i in te]), args.epochs)
-    print(f"[gnn] in-grid {args.ingrid}: GNN {1000*ig_g:.1f} mV-pu  vs baseline {1000*ig_b:.1f}  "
-          f"({100*(1-ig_g/ig_b):.0f}% better)")
+    train_part = [(g, [F[i] for i in tr], [Y[i] for i in tr])]
+    ig_g = _train_eval(train_part, (g, [F[i] for i in te], [Y[i] for i in te]), args.epochs)
+    # On its own grid the average voltage of every bus is the reference to beat.
+    bus_mean = np.mean([Y[i] for i in tr], axis=0)
+    ig_m = float(np.mean([np.abs(bus_mean - Y[i]).mean() for i in te]))
+    print(f"[gnn] in-grid {args.ingrid} (mpu): GNN {1000*ig_g:.1f} | bus_mean {1000*ig_m:.1f}  "
+          + _show(_references(train_part, args.ingrid, te, 400, args.data)))
 
-    trains = [_load(x, 180, args.data) for x in args.train]
-    test = _load(args.test, 150, args.data)
+    trains = [_load(x, 180, args.data, use_vg) for x in args.train]
+    test = _load(args.test, 150, args.data, use_vg)
     ep = max(70, args.epochs // 2)
-    pl, base = _train_eval(trains, test, ep, adj="A_norm")     # plain topology GCN
-    ph, _ = _train_eval(trains, test, ep, adj="A_phys")        # physics (susceptance) GCN
-    print(f"[gnn] transfer ->{args.test}: plain GCN {1000*pl:.1f}  physics GCN {1000*ph:.1f}  "
-          f"baseline {1000*base:.1f} mV-pu  "
-          f"(physics {'beats' if ph < base else 'below'} baseline)")
+    pl = _train_eval(trains, test, ep, adj="A_norm")     # plain topology GCN
+    ph = _train_eval(trains, test, ep, adj="A_phys")     # physics (susceptance) GCN
+    refs = _references(trains, args.test, range(len(test[2])), 150, args.data)
+    print(f"[gnn] transfer ->{args.test} (mpu): plain GCN {1000*pl:.1f}  physics GCN {1000*ph:.1f} | "
+          + _show(refs))
 
 
 if __name__ == "__main__":

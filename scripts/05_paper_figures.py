@@ -51,7 +51,7 @@ def main():
     if "grid" not in df.columns:
         # infer grid from filename order if the column is absent
         raise SystemExit("results CSVs missing a 'grid' column; re-run 03_evaluate.py.")
-    grids = [g for g in ["case14", "case30", "case57", "case118"] if g in set(df["grid"])]
+    grids = [g for g in ["case14", "case30", "case39", "case57", "case118"] if g in set(df["grid"])]
     df["grid"] = pd.Categorical(df["grid"], categories=grids, ordered=True)
     df["model_l"] = df["model"].map(LABEL)
     hue_order = [LABEL[m] for m in MODEL_ORDER if m in set(df["model"])]
@@ -72,23 +72,27 @@ def main():
     ax.legend(title="", ncol=2, fontsize=9)
     _save(fig, out_dir, "fig3_optimality_gap")
 
-    # violation rate
-    d = df.copy(); d["vr"] = 100 * d["violation_rate"]
-    fig, ax = plt.subplots(figsize=(6.6, 4))
-    sns.barplot(data=d, x="grid", y="vr", hue="model_l", hue_order=hue_order, ax=ax)
-    ax.set_xlabel("benchmark grid"); ax.set_ylabel("test cases with any violation (%)")
-    ax.set_title("Constraint-violation rate before restoration"); ax.legend(title="", ncol=2, fontsize=9)
+    # violation rate: network limits, and generator limits on top
+    panels = [("violation_rate_network", "Voltage or loading"),
+              ("violation_rate", "Any limit, generators included")]
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4), sharey=True)
+    for ax, (col, title) in zip(axes, panels):
+        d = df.assign(vr=100 * df[col])
+        sns.barplot(data=d, x="grid", y="vr", hue="model_l", hue_order=hue_order, ax=ax,
+                    legend=ax is axes[0])
+        ax.set_xlabel("benchmark grid"); ax.set_ylabel("test cases with a violation (%)")
+        ax.set_title(title); ax.set_ylim(0, 105)
+    axes[0].legend(title="", ncol=2, fontsize=9)
     _save(fig, out_dir, "fig4_violation_rate")
 
     # speed / accuracy
-    markers = {"case14": "o", "case30": "s", "case57": "D", "case118": "^"}
+    markers = {"case14": "o", "case30": "s", "case39": "P", "case57": "D", "case118": "^"}
     palette = dict(zip(MODEL_ORDER, sns.color_palette("colorblind", 4)))
     fig, ax = plt.subplots(figsize=(7.4, 4.4))
     for _, r in df.iterrows():
-        ax.scatter(r["speedup_x"], r["mae_pg"], marker=markers.get(r["grid"], "o"),
+        ax.scatter(r["speedup_chain_x"], r["mae_pg"], marker=markers.get(r["grid"], "o"),
                    color=palette[r["model"]], s=110, edgecolor="k", linewidth=0.5, zorder=3)
-    ax.set_xscale("log")
-    ax.set_xlabel("speed-up over AC-OPF solver (×, log scale)")
+    ax.set_xlabel("speed-up over the AC-OPF solver, whole chain (×)")
     ax.set_ylabel("generator setpoint MAE (MW)")
     ax.set_title("Speed / accuracy trade-off across grids")
     mh = [Line2D([0], [0], marker=markers[g], color="w", markerfacecolor="#555",

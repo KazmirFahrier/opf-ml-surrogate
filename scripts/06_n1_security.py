@@ -3,9 +3,11 @@
 
 For each trained model on a grid, screens single-line outages on both the
 predicted and the true OPF dispatch and reports the fraction that stay within
-limits (see opfml/contingency.py). Writes <grid>_<target>_n1.csv.
+limits (see opfml/contingency.py). Both dispatches face the same outages, and the
+gap comes with a 95% interval. Writes <grid>_<target>_n1.csv.
 
     python scripts/06_n1_security.py --grid case118 --m_samples 40 --k 20
+    python scripts/06_n1_security.py --grid case39 --m_samples 40 --k 0    # every line
 """
 import argparse
 from pathlib import Path
@@ -24,7 +26,7 @@ def main():
     ap.add_argument("--config", default="config/default.yaml")
     ap.add_argument("--grid", default=None)
     ap.add_argument("--m_samples", type=int, default=40)
-    ap.add_argument("--k", type=int, default=20, help="max single-line contingencies screened")
+    ap.add_argument("--k", type=int, default=20, help="line outages drawn per operating point; 0 screens every line")
     args = ap.parse_args()
 
     cfg = load_config(args.config, {"grid": args.grid} if args.grid else {})
@@ -38,7 +40,7 @@ def main():
         bundle = load_bundle(b)
         print(f"[n1] {cfg['grid']}/{bundle['name']} ...", flush=True)
         row = {"grid": cfg["grid"], "model": bundle["name"]}
-        row.update(n1_metrics(bundle, split, cfg, m_samples=args.m_samples, k_contingencies=args.k))
+        row.update(n1_metrics(bundle, split, cfg, m_samples=args.m_samples, k_contingencies=args.k or None))
         rows.append(row)
 
     out = Path(cfg["paths"]["results_dir"]) / f"{cfg['grid']}_{cfg['target']}_n1.csv"

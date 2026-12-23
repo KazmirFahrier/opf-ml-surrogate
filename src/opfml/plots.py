@@ -64,12 +64,11 @@ def violation_bars(results_df, figures_dir, name="fig_violation_rate"):
 def speedup_vs_accuracy(results_df, figures_dir, name="fig_speed_accuracy"):
     fig, ax = plt.subplots(figsize=(6, 4.5))
     for _, r in results_df.iterrows():
-        ax.scatter(r["speedup_x"], r["opt_gap_mean_pct"], s=90)
-        ax.annotate(r["model"], (r["speedup_x"], r["opt_gap_mean_pct"]),
+        ax.scatter(r["speedup_chain_x"], r["mae_pg"], s=90)
+        ax.annotate(r["model"], (r["speedup_chain_x"], r["mae_pg"]),
                     xytext=(5, 5), textcoords="offset points", fontsize=9)
-    ax.set_xscale("log")
-    ax.set_xlabel("speed-up over OPF solver (x, log)")
-    ax.set_ylabel("mean optimality gap (%)")
+    ax.set_xlabel("speed-up over the OPF solver, whole chain (x)")
+    ax.set_ylabel("generator setpoint MAE (MW)")
     ax.set_title("Speed / accuracy trade-off")
     return _save(fig, figures_dir, name)
 

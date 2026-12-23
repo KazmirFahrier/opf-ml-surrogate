@@ -1,107 +1,94 @@
 #!/usr/bin/env python
-# === FIXED v25: per-grid relaxation policy; verify with:  grep _LIMIT_RELAXATIONS scripts/12_source_selection.py  (expect 3) ===
 """Step 12 -- source-grid selection for out-of-scale transfer (regime vs scale).
 
-Self-contained, CPU-only reproduction of the transfer/regime/selection study in
-the paper "Operating-Regime Alignment Predicts Out-of-Scale Transfer of AC-OPF
-Voltage Surrogates". Everything here runs on a laptop; no GPU, no external data.
+CPU-only study behind the paper "What Governs Out-of-Scale Transfer of AC-OPF
+Voltage Surrogates?". No GPU, no external data.
 
-It (1) generates wide-band AC-OPF data under a *uniform* relaxation policy for all
-study grids (so results do not depend on per-grid feasibility hacks), (2) trains
-the scale-robust reference GNN on each source grid alone and evaluates zero-shot
-transfer to each target on a held-out TEST split, (3) computes the training-free
-regime / prior-transfer score on a DISJOINT PROBE split, and (4) evaluates source
-selection as a procedure: best-k source sets chosen by regime score vs. size vs.
-random vs. oracle, reporting transfer error and regret.
+It (1) generates wide-band AC-OPF data for all study grids (one voltage band,
+each grid's own registered thermal and reactive limits, see
+opfml/grids.load_wide_band_grid), (2) trains the scale-robust reference GNN on
+each smaller grid alone and evaluates zero-shot transfer to each target on a
+held-out TEST split, (3) computes the prior-transfer score on a DISJOINT PROBE
+split, and (4) evaluates source selection as a procedure: best-k source sets
+chosen by score vs. size vs. random, reporting transfer error and regret.
 
-Usage (defaults reproduce the paper's small-scale run in ~1-2 h on a laptop):
-    python scripts/12_source_selection.py --seeds 5 --n-train 180
-    python scripts/12_source_selection.py --quick        # tiny smoke run (minutes)
+The score needs no training of the network, but it does need solved OPF cases of
+the target grid.
 
-Outputs: docs/results/selection_bestk.json  and  paper/figures/fig_selection_bestk.png
+Usage:
+    python scripts/12_source_selection.py --workers 4       # full run
+    python scripts/12_source_selection.py --quick           # smoke run, minutes
+
+Writes docs/results/selection_bestk.json, or selection_bestk_quick.json for a
+quick run, whose numbers are for testing the script only. Finished trainings are
+kept in the cache folder, so an interrupted run continues where it stopped.
 """
 from __future__ import annotations
-import argparse, json, os, itertools
+import argparse, hashlib, itertools, json, os
+from multiprocessing import get_context
+
 import numpy as np
 
 import _bootstrap  # noqa: F401  (adds src/ to path)
-from opfml.grids import load_grid
+from opfml.datagen import _solve_one
+from opfml.grids import load_wide_band_grid
 from opfml.sampling import sample_loads, apply_scenario
 from opfml.gnn import GridGraph, fit_scaler, apply_scaler
 from opfml.gnn2 import build_scale_model, slack_hops, role_means, role_prior
 
-# ---- uniform wide-band feasibility policy for the whole study -----------------
-BAND = (0.90, 1.10)
 STUDY_GRIDS = ["case9", "case14", "case24", "case30", "case39", "case89pegase",
                "case118", "case_illinois200", "case300", "case1354pegase"]
 BUS = {"case9": 9, "case14": 14, "case24": 24, "case30": 30, "case39": 39,
        "case89pegase": 89, "case118": 118, "case_illinois200": 200,
        "case300": 300, "case1354pegase": 1354}
 TARGETS = ["case118", "case_illinois200", "case300", "case1354pegase"]
+MAX_ORACLE_SETS = 21      # train every k-subset only when there are at most this many
+
+_W: dict = {}
 
 
-def _prep_net(grid):
-    """Apply a common wide voltage band, but keep each grid's *registered*
-    per-grid thermal/reactive relaxation. No single thermal policy converges for
-    every grid: case300 needs a 150% cap, while the PEGASE grids (89/1354) need it
-    removed. ``load_grid`` already encodes the per-grid tuned policy that
-    converges (opfml/grids._LIMIT_RELAXATIONS); we only force the band uniformly,
-    and give the small, unregistered grids the same 150% cap used to build their
-    wide-band study data (Appendix C sensitivity: regime is policy-insensitive)."""
-    from opfml.grids import _LIMIT_RELAXATIONS
-    net = load_grid(grid)                       # registered per-grid relaxation
-    net.bus["min_vm_pu"], net.bus["max_vm_pu"] = BAND
-    if grid not in _LIMIT_RELAXATIONS:          # small grids: default wide-band study policy
-        net.line["max_loading_percent"] = 150.0
-        if len(net.trafo):
-            net.trafo["max_loading_percent"] = 150.0
-    return net
+def _start_generation(grid):
+    _W["net"] = load_wide_band_grid(grid)
 
 
-def generate(grid, n, seed=0):
-    """Solve AC-OPF until ``n`` scenarios converge (capped at 3n attempts), so
-    grids with imperfect convergence still yield a full dataset."""
-    import pandapower as pp
-    net = _prep_net(grid)
+def _solve(scenario):
+    apply_scenario(_W["net"], scenario)
+    row = _solve_one(_W["net"])
+    return None if row is None else {**scenario, **row}
+
+
+def generate(grid, n, pool_size, seed=0):
+    """Solve AC-OPF until ``n`` scenarios converge (capped at 3n attempts)."""
+    net = load_wide_band_grid(grid)
     cfg = {"n_samples": 3 * n, "load_scale_low": 0.80, "load_scale_high": 1.20,
            "pf_scale_jitter": 0.05, "correlated": True}
-    scen = sample_loads(net, cfg, np.random.default_rng(seed))
-    rows = []
-    for i in range(len(scen)):
-        if len(rows) >= n:
-            break
-        apply_scenario(net, scen.iloc[i])
-        ok = False
-        for init in ("pf", "flat"):
-            try:
-                pp.runopp(net, calculate_voltage_angles=True, init=init)
-                if net.OPF_converged:
-                    ok = True; break
-            except Exception:
-                continue
-        if not ok:
-            continue
-        r = {}
-        for li, b in zip(net.load.index, net.load["bus"]):
-            r[f"p_{li}"] = float(scen.iloc[i][f"p_{li}"]); r[f"q_{li}"] = float(scen.iloc[i][f"q_{li}"])
-        for gi in net.gen.index:
-            r[f"pg_{gi}"] = float(net.res_gen.at[gi, "p_mw"]); r[f"vg_{gi}"] = float(net.res_gen.at[gi, "vm_pu"])
-        for b in net.bus.index:
-            r[f"vm_{b}"] = float(net.res_bus.at[b, "vm_pu"]); r[f"va_{b}"] = float(net.res_bus.at[b, "va_degree"])
-        rows.append(r)
-    return rows
+    scenarios = sample_loads(net, cfg, np.random.default_rng(seed)).to_dict("records")
+    rows, tried = [], 0
+    with get_context("spawn").Pool(pool_size, _start_generation, (grid,)) as pool:
+        for row in pool.imap(_solve, scenarios):          # in order, so the pool size
+            tried += 1                                    # does not change the data
+            if row is not None:
+                rows.append(row)
+            if len(rows) == n:
+                pool.terminate()
+                break
+    return rows, tried
 
 
-def cache_grid(grid, n, cache):
+def cache_grid(grid, n, cache, pool_size):
     import pandas as pd
     path = os.path.join(cache, f"{grid}.csv")
-    if os.path.exists(path) and len(pd.read_csv(path)) >= n:
-        return pd.read_csv(path).head(n)
+    if os.path.exists(path):
+        df = pd.read_csv(path)
+        if len(df) >= n:
+            return df.head(n)
     print(f"  [gen] {grid}: solving {n} AC-OPF scenarios ...", flush=True)
-    rows = generate(grid, int(n * 1.4))
+    rows, tried = generate(grid, n, pool_size)
+    print(f"  [gen] {grid}: {len(rows)} solved of {tried} tried", flush=True)
     df = pd.DataFrame(rows)
-    os.makedirs(cache, exist_ok=True); df.to_csv(path, index=False)
-    return df.head(n)
+    os.makedirs(cache, exist_ok=True)
+    df.to_csv(path, index=False)
+    return df
 
 
 def featstack(g, df, mean, std, rm):
@@ -115,6 +102,7 @@ def featstack(g, df, mean, std, rm):
 def train_transfer(sources_df, target_df, seeds, epochs, ntr):
     """Train the reference GNN on the given source grids; return ensemble pred on target."""
     import torch
+    torch.set_num_threads(1)                    # one core per run; runs go side by side
     graphs = {g: GridGraph(g) for g in list(sources_df) + [target_df[0]]}
     mean, std = fit_scaler([graphs[g].features(df.iloc[i])
                             for g, df in sources_df.items() for i in range(min(len(df), ntr))])
@@ -148,6 +136,88 @@ def regime_stats(df):
     return float(vm.mean()), float(vm.std())
 
 
+def _start_training(cache, args):
+    _W.update(cache=cache, args=args, data={})
+
+
+def _data(grid):
+    import pandas as pd
+    if grid not in _W["data"]:
+        _W["data"][grid] = pd.read_csv(os.path.join(_W["cache"], f"{grid}.csv"))
+    return _W["data"][grid]
+
+
+def _split(n):
+    """Probe half (for the score) and test half (for the transfer error)."""
+    perm = np.random.default_rng(0).permutation(n)
+    return perm[:n // 2], perm[n // 2:]
+
+
+def _transfer(job):
+    """Train on one source set and score it on one target. Returns errors in mpu."""
+    target, sources = job
+    a = _W["args"]
+    tdf = _data(target).head(a["n_target"])
+    pred, Y, rm = train_transfer({g: _data(g) for g in sources}, (target, tdf),
+                                 range(a["seeds"]), a["epochs"], a["n_train"])
+    probe, test = _split(len(tdf))
+    prior = role_prior(GridGraph(target), rm)
+    return job, {"error": 1000 * float(np.abs(pred[test] - Y[test]).mean()),
+                 "score": 1000 * float(np.abs(prior - Y[probe]).mean()),
+                 "prior_error": 1000 * float(np.abs(prior - Y[test]).mean())}
+
+
+class Runner:
+    """Runs trainings side by side and remembers the finished ones on disk."""
+
+    def __init__(self, pool, cache, settings):
+        tag = hashlib.sha1(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:8]
+        self.pool, self.path, self.done = pool, os.path.join(cache, f"runs_{tag}.jsonl"), {}
+        if os.path.exists(self.path):
+            for line in open(self.path):
+                r = json.loads(line)
+                self.done[(r["target"], tuple(r["sources"]))] = r
+
+    def __call__(self, target, sets):
+        """Results for several source sets of one target. Order in a set is irrelevant."""
+        keys = [(target, tuple(sorted(s, key=BUS.get))) for s in sets]
+        todo = sorted({k for k in keys if k not in self.done}, key=lambda k: -sum(BUS[g] for g in k[1]))
+        for job, r in self.pool.imap_unordered(_transfer, todo):
+            self.done[job] = {"target": job[0], "sources": list(job[1]), **r}
+            with open(self.path, "a") as fh:
+                fh.write(json.dumps(self.done[job]) + "\n")
+            print(f"  {job[0]} <- {'+'.join(job[1])}: {r['error']:.1f} mpu", flush=True)
+        return [self.done[k] for k in keys]
+
+
+def study_target(target, sources, run, kmax):
+    singles = dict(zip(sources, run(target, [[g] for g in sources])))
+    best_single = min(r["error"] for r in singles.values())
+    by_score = sorted(sources, key=lambda g: singles[g]["score"])
+    by_size = sorted(sources, key=lambda g: -BUS[g])
+    bestk = {}
+    for k in range(1, min(kmax, len(sources)) + 1):
+        rng = np.random.default_rng(1)
+        rand = [[str(g) for g in rng.choice(sources, k, replace=False)] for _ in range(3)]
+        subsets = [list(c) for c in itertools.combinations(sources, k)]
+        enumerate_all = len(subsets) <= MAX_ORACLE_SETS
+        res = run(target, [by_score[:k], by_size[:k]] + rand + (subsets if enumerate_all else []))
+        err = [r["error"] for r in res]
+        bestk[k] = {"score": round(err[0], 2), "size": round(err[1], 2),
+                    "random": round(float(np.mean(err[2:5])), 2),
+                    # best k-subset; null when there are too many to train them all
+                    "oracle": round(min(err[5:]), 2) if enumerate_all else None,
+                    "regret_score": round(err[0] - best_single, 2),
+                    "regret_size": round(err[1] - best_single, 2),
+                    "score_set": by_score[:k], "size_set": by_size[:k]}
+        print(f"  [{target}] k={k}: {bestk[k]}", flush=True)
+    return {"n_sources": len(sources), "best_single": round(best_single, 2),
+            "single_source_error": {g: round(r["error"], 2) for g, r in singles.items()},
+            "single_source_score": {g: round(r["score"], 2) for g, r in singles.items()},
+            "single_source_prior_error": {g: round(r["prior_error"], 2) for g, r in singles.items()},
+            "bestk": bestk}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default="data_wideband")
@@ -156,6 +226,7 @@ def main():
     ap.add_argument("--n-target", type=int, default=200)
     ap.add_argument("--epochs", type=int, default=150)
     ap.add_argument("--kmax", type=int, default=3)
+    ap.add_argument("--workers", type=int, default=1, help="solves and trainings run side by side")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--grids", nargs="+", default=STUDY_GRIDS, help="override the study grid list")
     ap.add_argument("--targets", nargs="+", default=TARGETS, help="override the target list")
@@ -163,53 +234,26 @@ def main():
     if args.quick:
         args.seeds, args.n_train, args.n_target, args.epochs = 2, 40, 40, 30
 
-    import pandas as pd
-    seeds = list(range(args.seeds))
-    grids = args.grids
-    data = {g: cache_grid(g, max(args.n_train, args.n_target), args.cache) for g in grids}
-    rstats = {g: regime_stats(data[g]) for g in grids}
-    out = {"targets": {}, "config": vars(args)}
+    n = max(args.n_train, args.n_target)
+    data = {g: cache_grid(g, n, args.cache, args.workers) for g in args.grids}
+    settings = {"seeds": args.seeds, "n_train": args.n_train, "n_target": args.n_target,
+                "epochs": args.epochs}
+    out = {"config": {**settings, "kmax": args.kmax, "quick": args.quick, "grids": args.grids},
+           "regime": {g: dict(zip(("vm_mean", "vm_std"), np.round(regime_stats(df), 4).tolist()))
+                      for g, df in data.items()},
+           "targets": {}}
 
-    for tg in args.targets:
-        sources = [g for g in grids if BUS[g] < BUS[tg]]     # out-of-scale sources only
-        tdf = data[tg].head(args.n_target)
-        N = len(tdf); perm = np.random.default_rng(0).permutation(N)
-        probe, test = perm[:N // 2], perm[N // 2:]
-        # single-source transfer (for oracle + per-source ranking)
-        tmae, score = {}, {}
-        for g in sources:
-            ens, Yt, rm = train_transfer({g: data[g]}, (tg, tdf), seeds, args.epochs, args.n_train)
-            tmae[g] = 1000 * float(np.abs(ens[test] - Yt[test]).mean())
-            pr = role_prior(GridGraph(tg), rm)
-            score[g] = float(np.abs(pr[None, :] - Yt[probe]).mean())     # prior-transfer score on PROBE
-            print(f"  {tg}<-{g}: transfer {tmae[g]:.1f} mpu, score {1000*score[g]:.1f}", flush=True)
-        oracle1 = min(tmae.values())
-        # best-k selection: regime-score vs size vs random vs oracle
-        res_k = {}
-        for k in range(1, min(args.kmax, len(sources)) + 1):
-            regime_set = sorted(sources, key=lambda g: score[g])[:k]
-            size_set = sorted(sources, key=lambda g: -BUS[g])[:k]
-            rng = np.random.default_rng(1)
-            rand_sets = [list(rng.choice(sources, k, replace=False)) for _ in range(3)]
-            def transfer_of(sset):
-                ens, Yt, _ = train_transfer({g: data[g] for g in sset}, (tg, tdf), seeds, args.epochs, args.n_train)
-                return 1000 * float(np.abs(ens[test] - Yt[test]).mean())
-            r_reg = transfer_of(regime_set); r_size = transfer_of(size_set)
-            r_rand = float(np.mean([transfer_of(s) for s in rand_sets]))
-            # oracle over all k-subsets only for small pools (else use best single)
-            if len(list(itertools.combinations(sources, k))) <= 20:
-                r_orac = min(transfer_of(list(c)) for c in itertools.combinations(sources, k))
-            else:
-                r_orac = oracle1
-            res_k[k] = {"regime": round(r_reg, 2), "size": round(r_size, 2),
-                        "random": round(r_rand, 2), "oracle": round(r_orac, 2),
-                        "regime_set": regime_set, "size_set": size_set}
-            print(f"  [{tg}] k={k}: regime {r_reg:.1f} | size {r_size:.1f} | random {r_rand:.1f} | oracle {r_orac:.1f}", flush=True)
-        out["targets"][tg] = {"n_sources": len(sources), "single_source_tmae": {g: round(v, 1) for g, v in tmae.items()},
-                              "bestk": res_k}
+    with get_context("spawn").Pool(args.workers, _start_training, (args.cache, settings)) as pool:
+        run = Runner(pool, args.cache, settings)
+        for target in args.targets:
+            sources = [g for g in args.grids if BUS[g] < BUS[target]]     # smaller grids only
+            out["targets"][target] = study_target(target, sources, run, args.kmax)
+
+    path = f"docs/results/selection_bestk{'_quick' if args.quick else ''}.json"
     os.makedirs("docs/results", exist_ok=True)
-    json.dump(out, open("docs/results/selection_bestk.json", "w"), indent=2)
-    print("\nwrote docs/results/selection_bestk.json")
+    with open(path, "w") as fh:
+        json.dump(out, fh, indent=2)
+    print(f"\nwrote {path}")
 
 
 if __name__ == "__main__":

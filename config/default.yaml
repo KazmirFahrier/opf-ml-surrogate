@@ -23,6 +23,10 @@ split:
   test_size: 0.15
   val_size: 0.15
   seed: 42
+  total_demand_feature: false  # true adds total active and reactive demand as
+                               # two inputs. It cuts XGBoost's error by about half
+                               # or more (scripts/13); off so that the four-model
+                               # comparison uses the inputs described in the paper
 
 # ----- Targets --------------------------------------------------------
 # What the surrogate predicts. "gen_setpoints" = Pg of non-slack gens
@@ -51,8 +55,8 @@ models:
 
 # ----- Evaluation -----------------------------------------------------
 eval:
-  restore_feasibility: true   # warm-start OPF from the prediction
-  n_timing_runs: 200          # samples used to benchmark inference vs solver
+  restore_feasibility: true   # solve the OPF again where a limit is broken
+  n_timing_runs: 50           # single predictions timed one at a time
 
 # ----- Output paths ---------------------------------------------------
 paths:

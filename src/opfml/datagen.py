@@ -10,11 +10,16 @@ interior-point solver) to obtain the *optimal* dispatch. We store:
 
 Both target families are stored so a single dataset supports the
 ``gen_setpoints`` and ``bus_voltages`` prediction modes without re-solving.
+
+Scenarios without an OPF solution are dropped. A summary next to the dataset
+(``*_summary.json``) says how many, and at which demand.
 """
 from __future__ import annotations
 
+import json
 import time
 import warnings
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +27,7 @@ import pandas as pd
 import pandapower as pp
 from tqdm import tqdm
 
-from .grids import load_grid
+from .grids import load_grid, load_wide_band_grid
 from .sampling import sample_loads, apply_scenario
 
 warnings.filterwarnings("ignore")  # pandapower/PYPOWER are chatty on edge cases
@@ -63,40 +68,87 @@ def _solve_one(net) -> dict | None:
     return row
 
 
-def generate_dataset(cfg: dict) -> pd.DataFrame:
-    """Build and persist the full (inputs, targets) table for one grid."""
+_WORKER: dict = {}
+
+
+def _load_for(cfg: dict):
+    """The grid with the limits this dataset asks for."""
+    return (load_wide_band_grid if cfg["data"].get("wide_band") else load_grid)(cfg["grid"])
+
+
+def _start_worker(cfg: dict) -> None:
+    _WORKER["net"] = _load_for(cfg)
+
+
+def _solve_scenario(scenario: dict) -> dict | None:
+    """Solve one scenario. It depends only on the scenario, not on earlier ones."""
+    apply_scenario(_WORKER["net"], scenario)
+    return _solve_one(_WORKER["net"])
+
+
+def generate_dataset(cfg: dict, workers: int = 1) -> pd.DataFrame:
+    """Build and persist the full (inputs, targets) table for one grid.
+
+    ``workers`` processes solve scenarios side by side. The table does not
+    depend on their number, except for the recorded solve times.
+    """
     from .utils import set_seed
 
     set_seed(cfg["data"]["seed"])
     rng = np.random.default_rng(cfg["data"]["seed"])
 
-    net = load_grid(cfg["grid"])
+    _start_worker(cfg)
+    net = _WORKER["net"]
     scenarios = sample_loads(net, cfg["data"], rng)
+    rows = scenarios.to_dict("records")
+    bar = {"total": len(rows), "desc": f"OPF[{cfg['grid']}]"}
 
-    records = []
-    n_fail = 0
-    for _, scenario in tqdm(
-        scenarios.iterrows(), total=len(scenarios), desc=f"OPF[{cfg['grid']}]"
-    ):
-        apply_scenario(net, scenario)
-        res = _solve_one(net)
-        if res is None:
-            n_fail += 1
-            continue
-        records.append({**scenario.to_dict(), **res})
+    if workers > 1:
+        with get_context("spawn").Pool(workers, _start_worker, (cfg,)) as pool:
+            solved = list(tqdm(pool.imap(_solve_scenario, rows, chunksize=8), **bar))
+    else:
+        solved = [_solve_scenario(r) for r in tqdm(rows, **bar)]
 
+    records = [{**r, **s} for r, s in zip(rows, solved) if s is not None]
+    n_fail = len(rows) - len(records)
     df = pd.DataFrame.from_records(records)
     df["converged"] = True  # only convergent rows are stored
 
     out = Path(cfg["data"]["raw_path"])
     out.parent.mkdir(parents=True, exist_ok=True)
     _save_table(df, out)
+    summary = solve_summary(net, rows, [s is not None for s in solved])
+    summary = {"grid": cfg["grid"], "wide_band": bool(cfg["data"].get("wide_band")), **summary}
+    out.with_name(out.stem + "_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
     print(
         f"[datagen] grid={cfg['grid']} solved={len(df)} "
-        f"failed={n_fail} ({100*n_fail/max(1,len(scenarios)):.1f}%) -> {out}"
+        f"failed={n_fail} ({100*n_fail/max(1,len(rows)):.1f}%) -> {out}"
     )
     return df
+
+
+def solve_summary(net, scenarios: list[dict], solved: list[bool]) -> dict:
+    """How many scenarios had no OPF solution, and at which demand.
+
+    Unsolved scenarios are missing from the dataset. When they all sit at high
+    demand, the surrogate never sees that region and must not be used there.
+    """
+    p_cols = [f"p_{i}" for i in net.load.index]
+    level = np.array([sum(s[c] for c in p_cols) for s in scenarios]) / net.load["p_mw"].sum()
+    ok = np.array(solved, dtype=bool)
+    edges = np.round(np.arange(np.floor(level.min() * 20) / 20, level.max() + 0.05, 0.05), 2)
+    bands = []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        inside = (level >= lo) & (level < hi)
+        if inside.any():
+            bands.append({"demand_from": float(lo), "demand_to": float(hi),
+                          "scenarios": int(inside.sum()),
+                          "unsolved_pct": round(100 * float((~ok[inside]).mean()), 1)})
+    return {"scenarios": len(ok), "solved": int(ok.sum()),
+            "unsolved_pct": round(100 * float((~ok).mean()), 1),
+            "highest_solved_demand": round(float(level[ok].max()), 3) if ok.any() else None,
+            "by_demand": bands}
 
 
 def _save_table(df: pd.DataFrame, path: Path) -> None:
