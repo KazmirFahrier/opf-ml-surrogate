@@ -13,6 +13,7 @@ fig5_speed_accuracy     whole-chain speed-up           (03)
 fig8_n1_security        paired N-1 difference          (06)
 fig9_security_ladder    every security method          (14)
 fig10_mlsc              learned secure dispatch        (08)
+fig13_gnn               first network, voltage rules   (09)
 fig14_scale             networks and voltage rules     (10, 11)
 """
 import argparse
@@ -177,26 +178,49 @@ def learned_security(d):
     return fig
 
 
-def voltage_transfer(studies):
-    fig, axes = plt.subplots(1, len(studies), figsize=(5.2 * len(studies), 3.4), squeeze=False)
-    rules = {"role_mean": "Role mean (no input)", "copy_vg": "Copy generator voltages",
-             "interpolate_vg": "Copy and interpolate"}
-    for ax, (title, s, nets) in zip(axes[0], studies):
-        rows = [(label, s["references"][k], "#8a8a8a") for k, label in rules.items()]
-        rows += [(label, s["rows"][k]["ensemble"], COLOR["linear"]) for k, label in nets.items() if k in s["rows"]]
-        ax.barh([r[0] for r in rows], [r[1] for r in rows], 0.6, color=[r[2] for r in rows])
-        for i, r in enumerate(rows):
-            ax.text(r[1], i, f" {r[1]:.1f}", va="center", fontsize=9)
+RULES = {"role_mean": "Role mean (no input)", "copy_vg": "Copy generator voltages",
+         "interpolate_vg": "Copy and interpolate", "bus_mean": "Usual voltage of each bus"}
+RULE_COLOR = "#8a8a8a"
+
+
+def _voltage_bars(panels, network_label):
+    """One panel per study. Each has (title, errors of the rules, [(network, error, spread)])."""
+    fig, axes = plt.subplots(1, len(panels), figsize=(5.2 * len(panels), 3.4), squeeze=False)
+    for ax, (title, rules, nets) in zip(axes[0], panels):
+        rows = [(label, rules[k], 0, RULE_COLOR) for k, label in RULES.items() if k in rules]
+        rows += [(*net, COLOR["linear"]) for net in nets]
+        for i, (_, error, spread, color) in enumerate(rows):
+            ax.barh(i, error, 0.6, color=color, xerr=spread or None, error_kw={"ecolor": "#222222", "capsize": 3})
+            ax.text(error + spread, i, f" {error:.1f}", va="center", fontsize=9)
+        ax.set_yticks(range(len(rows)), [r[0] for r in rows])
         ax.invert_yaxis()
-        ax.set_xlim(0, 1.15 * max(r[1] for r in rows))
+        ax.set_xlim(0, 1.15 * max(r[1] + r[2] for r in rows))
         ax.grid(axis="y", visible=False)
         ax.set_xlabel("voltage error (0.001 pu)")
         ax.set_title(title)
     fig.tight_layout()
-    fig.legend(handles=[plt.Rectangle((0, 0), 1, 1, color="#8a8a8a", label="no training"),
-                        plt.Rectangle((0, 0), 1, 1, color=COLOR["linear"], label="network, average of 5")],
+    fig.legend(handles=[plt.Rectangle((0, 0), 1, 1, color=RULE_COLOR, label="no network"),
+                        plt.Rectangle((0, 0), 1, 1, color=COLOR["linear"], label=network_label)],
                loc="lower center", bbox_to_anchor=(0.5, 0.98), ncol=2, fontsize=9, frameon=False)
     return fig
+
+
+def small_network(d):
+    """The first, three-layer network: on a new grid and on its own grid (script 09)."""
+    new, own = d["transfer"], d["in_grid"]
+    return _voltage_bars(
+        [(f"New grid: {new['test']}", new["references"],
+          [(label, new[k]["mean"], new[k]["std"]) for k, label in
+           (("plain_gcn", "Plain GCN"), ("physics_gcn", "Physics GCN"))]),
+         (f"Own grid: {own['grid']}", own["references"],
+          [("Physics GCN", own["gnn"]["mean"], own["gnn"]["std"])])],
+        f"one network, average and spread of {d['seeds']} trainings")
+
+
+def voltage_transfer(studies):
+    return _voltage_bars([(title, s["references"], [(label, s["rows"][k]["ensemble"], 0)
+                                                    for k, label in nets.items() if k in s["rows"]])
+                          for title, s, nets in studies], "network, average of 5")
 
 
 def main():
@@ -221,6 +245,7 @@ def main():
     if large:
         studies.append(("Train on up to 200 buses, test on 300", large, {"scale-robust": "Scale-robust GNN"}))
 
+    first = _json(folder, "gnn_transfer_case39")
     models = res is not None and base is not None
     plan = [("fig2_accuracy", models, lambda: accuracy(res, base)),
             ("fig3_optimality_gap", models, lambda: optimality_gap(res, base)),
@@ -229,6 +254,7 @@ def main():
             ("fig8_n1_security", n1 is not None, lambda: n1_security(n1)),
             ("fig9_security_ladder", bool(ladders), lambda: security_ladder(ladders)),
             ("fig10_mlsc", learned is not None, lambda: learned_security(learned)),
+            ("fig13_gnn", first is not None, lambda: small_network(first)),
             ("fig14_scale", bool(studies), lambda: voltage_transfer(studies))]
     for name, ready, draw in plan:
         if not ready:

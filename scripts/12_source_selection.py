@@ -9,15 +9,17 @@ each grid's own registered thermal and reactive limits, see
 opfml/grids.load_wide_band_grid), (2) trains the scale-robust reference GNN on
 each smaller grid alone and evaluates zero-shot transfer to each target on a
 held-out TEST split, (3) computes the prior-transfer score on a DISJOINT PROBE
-split, and (4) evaluates source selection as a procedure: best-k source sets
-chosen by score vs. size vs. random, reporting transfer error and regret. The
+split, and (4) evaluates source selection as a procedure: the source chosen by
+score vs. size vs. random, reporting transfer error and regret. ``--kmax 3`` also
+trains on combinations of two and three source grids, 81 more trainings. The
 training-free voltage rules of opfml/voltage_baselines.py are reported next to it.
 
 The score needs no training of the network, but it does need solved OPF cases of
 the target grid.
 
 Usage:
-    python scripts/12_source_selection.py --workers 4       # full run
+    python scripts/12_source_selection.py --workers 4       # full run, one source grid at a time
+    python scripts/12_source_selection.py --workers 4 --kmax 3   # and combinations of grids
     python scripts/12_source_selection.py --quick           # smoke run, minutes
 
 Writes docs/results/selection_bestk.json, or selection_bestk_quick.json for a
@@ -242,7 +244,7 @@ def main():
     ap.add_argument("--n-train", type=int, default=180)
     ap.add_argument("--n-target", type=int, default=200)
     ap.add_argument("--epochs", type=int, default=150)
-    ap.add_argument("--kmax", type=int, default=3)
+    ap.add_argument("--kmax", type=int, default=1, help="largest number of source grids trained on together")
     ap.add_argument("--workers", type=int, default=1, help="solves and trainings run side by side")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--grids", nargs="+", default=STUDY_GRIDS, help="override the study grid list")

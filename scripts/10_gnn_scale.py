@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Step 10 -- OUT-OF-SCALE topology transfer for the GNN voltage surrogate.
 
-Script 09 showed the physics (susceptance-weighted) GCN transfers *same-scale*
-(train on 14/30/118, apply to the unseen 39-bus grid). This script studies the
+Script 09 trains on 14, 30 and 118 buses and applies the network to the unseen
+39-bus grid, so a larger grid is in the training set. This script studies the
 harder *out-of-scale* regime: train only on small grids {case14, case30,
 case39} and apply the model zero-shot to the much larger case118 (3-8x bigger
 than anything seen in training). There, the plain and physics GCNs both do worse

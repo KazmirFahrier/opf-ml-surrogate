@@ -7,6 +7,7 @@ Kept for comparison. **Do not quote these numbers.** They come from the first ve
 - `scale_ladder.jsonl`, `scale_volt.jsonl`: the runs behind the July security table, one operating point per line. A missing value means that the program did not solve. The three methods have 24, 19 and 15 points, so their averages are not comparable.
 - `fig12_voltage.png`: from the second of these files, 12 points on case118.
 - `fig6_learning_curve.png` shows training epochs, not data size. `fig7_pred_vs_true.png` shows a generator that hardly moves, so mostly solver noise. No script for either was kept.
+- `fig13_gnn.png`: one training per network, and without the rules that use the network's voltage input. Trained five times on new scenarios, the physics GCN no longer beats the role mean on case39.
 - `fig14_scale.png`: does not show the rules that use the network's voltage input.
 
 The current results are one folder up.

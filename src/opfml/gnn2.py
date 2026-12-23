@@ -2,10 +2,10 @@
 
 Motivation
 ----------
-The v11 physics GCN (``gnn.py``) transfers *same-scale* (train on 14/30/118,
-apply to the unseen 39-bus grid) but fails *out-of-scale*: a model trained only
-on small grids (14/30/39 buses) does worse than a role-mean baseline when
-applied zero-shot to the much larger 118-bus grid.
+The v11 physics GCN (``gnn.py``) comes close to a role-mean baseline on a grid of
+familiar size (train on 14/30/118, apply to the unseen 39-bus grid) but fails
+*out-of-scale*: trained only on small grids (14/30/39 buses), it does far worse
+than that baseline on the much larger 118-bus grid.
 
 Why. The voltage response to injections is, to first order, a *global* operator.
 In the decoupled linear power flow, active power sets the angles

@@ -7,7 +7,8 @@ held-out split of a large grid and (2) zero-shot transfer to an unseen grid.
 
 The network receives the optimal generator voltages Vg as an input. It is compared
 with three training-free rules (opfml/voltage_baselines.py): the per-role mean, which
-ignores Vg, and two rules that use it. ``--no_vg`` hides Vg from the network.
+ignores Vg, and two rules that use it. ``--no_vg`` hides Vg from the network. Every
+network is trained ``--seeds`` times, because one run can differ a lot from the next.
 
     python scripts/09_gnn_transfer.py --ingrid case118 \
         --train case14 case30 case118 --test case39
@@ -42,13 +43,18 @@ def _references(train_sets, grid, cases, n, data_tmpl):
     return {k: 1000 * v for k, v in r.items()}
 
 
+def _pm(r):
+    return f"{r['mean']:.1f} +/- {r['std']:.1f}"
+
+
 def _show(refs):
     return "  ".join(f"{k} {v:.1f}" for k, v in refs.items())
 
 
-def _train_eval(train_sets, test_set, epochs, adj="A_phys"):
+def _train_eval(train_sets, test_set, epochs, seed, adj="A_phys"):
+    """Mean absolute voltage error (mpu) on the test set after one training."""
     import torch
-    torch.manual_seed(0); np.random.seed(0)
+    torch.manual_seed(seed); np.random.seed(seed)
     mean, std = fit_scaler([f for g, F, Y in train_sets for f in F])
 
     def pack(g, F, Y):
@@ -67,7 +73,12 @@ def _train_eval(train_sets, test_set, epochs, adj="A_phys"):
     with torch.no_grad():
         for X, A, y in tests:
             e.append(np.abs(model(X, A).numpy() - y.numpy()).mean())
-    return float(np.mean(e))
+    return 1000 * float(np.mean(e))
+
+
+def _over_seeds(seeds, *args, **kwargs):
+    runs = [_train_eval(*args, seed=s, **kwargs) for s in range(seeds)]
+    return {"mean": float(np.mean(runs)), "std": float(np.std(runs)), "runs": runs}
 
 
 def main():
@@ -77,6 +88,7 @@ def main():
     ap.add_argument("--test", default="case39")
     ap.add_argument("--data", default="data/{grid}_raw.parquet")
     ap.add_argument("--epochs", type=int, default=110)
+    ap.add_argument("--seeds", type=int, default=5, help="trainings per network")
     ap.add_argument("--no_vg", action="store_true", help="hide the generator voltages from the network")
     args = ap.parse_args()
     use_vg = not args.no_vg
@@ -85,25 +97,25 @@ def main():
     idx = np.arange(len(F)); np.random.default_rng(0).shuffle(idx)
     tr, te = idx[:int(0.75 * len(idx))], idx[int(0.75 * len(idx)):]
     train_part = [(g, [F[i] for i in tr], [Y[i] for i in tr])]
-    ig_g = _train_eval(train_part, (g, [F[i] for i in te], [Y[i] for i in te]), args.epochs)
+    ig_g = _over_seeds(args.seeds, train_part, (g, [F[i] for i in te], [Y[i] for i in te]), args.epochs)
     # On its own grid the average voltage of every bus is the reference to beat.
     bus_mean = np.mean([Y[i] for i in tr], axis=0)
     ig_m = float(np.mean([np.abs(bus_mean - Y[i]).mean() for i in te]))
     ig_refs = {"bus_mean": 1000 * ig_m, **_references(train_part, args.ingrid, te, 400, args.data)}
-    print(f"[gnn] in-grid {args.ingrid} (mpu): GNN {1000*ig_g:.1f} | " + _show(ig_refs))
+    print(f"[gnn] in-grid {args.ingrid} (mpu): GNN {_pm(ig_g)} | " + _show(ig_refs))
 
     trains = [_load(x, 180, args.data, use_vg) for x in args.train]
     test = _load(args.test, 150, args.data, use_vg)
     ep = max(70, args.epochs // 2)
-    pl = _train_eval(trains, test, ep, adj="A_norm")     # plain topology GCN
-    ph = _train_eval(trains, test, ep, adj="A_phys")     # physics (susceptance) GCN
+    pl = _over_seeds(args.seeds, trains, test, ep, adj="A_norm")     # plain topology GCN
+    ph = _over_seeds(args.seeds, trains, test, ep, adj="A_phys")     # physics (susceptance) GCN
     refs = _references(trains, args.test, range(len(test[2])), 150, args.data)
-    print(f"[gnn] transfer ->{args.test} (mpu): plain GCN {1000*pl:.1f}  physics GCN {1000*ph:.1f} | "
+    print(f"[gnn] transfer ->{args.test} (mpu): plain GCN {_pm(pl)}  physics GCN {_pm(ph)} | "
           + _show(refs))
-    save_json({"uses_vg": use_vg,
-               "in_grid": {"grid": args.ingrid, "gnn": 1000 * ig_g, "references": ig_refs},
-               "transfer": {"train": args.train, "test": args.test, "plain_gcn": 1000 * pl,
-                            "physics_gcn": 1000 * ph, "references": refs}},
+    save_json({"uses_vg": use_vg, "seeds": args.seeds,
+               "in_grid": {"grid": args.ingrid, "gnn": ig_g, "references": ig_refs},
+               "transfer": {"train": args.train, "test": args.test, "plain_gcn": pl,
+                            "physics_gcn": ph, "references": refs}},
               f"gnn_transfer_{args.test}{'' if use_vg else '_no_vg'}")
 
 

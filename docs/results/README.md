@@ -14,9 +14,9 @@ Two sets of runs live here. **December 2026** is the current code on new scenari
 | `case39_learned_security.json` | `08_learn_secure_dispatch.py` | Surrogates trained on secure and on plain labels |
 | `gnn_transfer_*.json`, `out_of_scale_*.json` | `09_gnn_transfer.py`, `10_gnn_scale.py` | Transfer to case39 and to case118, with the voltage rules. `_no_vg`: network without the generator voltages |
 | `edge_scale_*.json` | `11_edge_scale.py` | Transfer to case300 |
-| `selection_bestk.json` | `12_source_selection.py` | Which source grids to train on, full run |
+| `selection_bestk.json` | `12_source_selection.py` | Every source grid on its own, for four targets, and what choosing by score or by size costs. Combinations of source grids (`--kmax 3`) were not run again after the corrections |
 | `transfer_statistics.json` | `15_transfer_statistics.py` | Rank and partial correlations of the July runs and of `selection_bestk.json` |
-| `fig2` to `fig5`, `fig8` to `fig10`, `fig14` | `05_paper_figures.py` | Drawn from the files above |
+| `fig2` to `fig5`, `fig8` to `fig10`, `fig13`, `fig14` | `05_paper_figures.py` | Drawn from the files above |
 
 The training data (`data/*.parquet`) and models are not in the repository. The scripts rebuild them, with the settings in the README.
 
@@ -39,4 +39,4 @@ These used the graph network before two small corrections. Generators without vo
 | `pf_regime.json`, `pf_sweep_regime.json`, `opf_free_ceiling.json` | Scores without solving any OPF | No |
 | `baselines_context.json` | Reference numbers collected by hand | No |
 | `selection_bestk_quick.json` | A quick test run (2 seeds, 40 samples, 30 epochs). For testing the script only | `12_source_selection.py --quick` |
-| `fig1`, `fig13`, `fig15` to `fig20` | July figures of the transfer results | No |
+| `fig1`, `fig15` to `fig20` | July figures of the transfer results | No |

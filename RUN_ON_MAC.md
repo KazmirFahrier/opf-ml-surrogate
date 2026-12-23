@@ -37,9 +37,8 @@ tail -f transfer.log
 If it stops, start the same command again: finished trainings are kept in
 `data_wideband/runs_*.jsonl`.
 
-Result: `docs/results/selection_bestk.json` (single-source transfer errors, and
-best-k source selection by score, size and chance, with regret, for all four
-targets), and `docs/results/transfer_statistics.json`.
+Result: `docs/results/selection_bestk.json` (the error of every source grid on its
+own, and what choosing by score, size or chance costs, for all four targets), and `docs/results/transfer_statistics.json`.
 
 Want a fast sanity version first (a few minutes)?
 ```bash
@@ -55,7 +54,23 @@ python scripts/12_source_selection.py --grids case14 case30 case39 case118 case_
        --targets case118 case_illinois200 --seeds 3 --n-train 120 --epochs 100
 ```
 
-@@TIMES@@
+Add `--kmax 3` to script 12 to train on combinations of two and three source grids as
+well. That is 81 more trainings. They have not been run since the corrections of
+December 2026.
+
+## 3. What takes time, and what doesn't
+
+Measured on four CPU cores that were busy with other runs as well, so take them as
+upper ends:
+
+| Step | Time |
+|---|---|
+| Datasets of the four dispatch grids (script 01) | about 30 min |
+| 200 solved cases of the 1,354-bus grid (inside script 12) | about 50 min |
+| 30 single-source trainings, five seeds each (script 12) | about 35 min |
+| Combinations of source grids (script 12 with `--kmax 3`) | not timed (81 trainings) |
+| Statistics and figures (scripts 05 and 15) | under a minute |
+
 None of this needs different hardware — only wall-clock time. The one thing this
 repo does **not** include is a comparison against large foundation-model
 surrogates (LUMINA / HH-MPNN / GridSFM); those are separate codebases and are out
