@@ -6,7 +6,8 @@ rests on: how well three properties of a source grid order its transfer error on
 target grid.
 
 regime  distance between the voltage distributions of source and target
-prior   error of the source's per-role mean voltage on the target
+prior   error of the source's per-role mean voltage on the target, on the same cases as
+        the transfer error: where the network starts before any training
 size    how many times larger the target is
 
 July 2026 study: docs/results/{regime_expanded.json, sgT_*.jsonl} (30 pairs, four
@@ -73,8 +74,7 @@ def new_pairs(folder):
         for g, e in t["single_source_error"].items():
             a, b = study["regime"][g], study["regime"][target]
             rows.append({"source": g, "target": target, "error": e,
-                         "prior": t["single_source_score"][g],
-                         "start": t["single_source_prior_error"][g],
+                         "prior": t["single_source_prior_error"][g],
                          "regime": abs(a["vm_mean"] - b["vm_mean"]) + abs(a["vm_std"] - b["vm_std"])})
     return pd.DataFrame(rows)
 
@@ -94,8 +94,7 @@ def summarise(d):
     out["regime_given_size"] = round(partial(centred["error"], centred["regime"], centred["size"]), 3)
     out["size_given_regime"] = round(partial(centred["error"], centred["size"], centred["regime"]), 3)
     # The network starts from the role prior. Does training improve on that start?
-    start = d["start"] if "start" in d else d["prior"]
-    change = d["error"] - start
+    change = d["error"] - d["prior"]
     out["trained_worse_than_start"] = int((change > 0).sum())
     out["mean_change_from_start_mpu"] = round(float(change.mean()), 2)
     return out

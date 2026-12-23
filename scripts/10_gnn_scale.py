@@ -4,24 +4,28 @@
 Script 09 trains on 14, 30 and 118 buses and applies the network to the unseen
 39-bus grid, so a larger grid is in the training set. This script studies the
 harder *out-of-scale* regime: train only on small grids {case14, case30,
-case39} and apply the model zero-shot to the much larger case118 (3-8x bigger
-than anything seen in training). There, the plain and physics GCNs both do worse
-than a per-role mean baseline.
+case39} and apply the model zero-shot to case118, 3 to 8 times the size of the
+training grids. There, the plain and physics GCNs both do much worse than a per-role
+mean baseline.
 
-We show a scale-robust configuration (opfml/gnn2.py) closes and crosses that gap:
+A larger configuration (opfml/gnn2.py) narrows that gap:
     physics aggregation
-  + depth (more message-passing = more terms of the inverse-Laplacian operator)
-  + a global-context channel (an O(1)-hop path to a system-wide summary)
-  + a scale-aware positional encoding (normalised hop-distance to the slack)
+  + depth (every layer lets a bus see two hops further)
+  + a global-context channel (an average over the whole grid, sent to every bus)
+  + a positional encoding (normalised hop-distance to the slack)
   + a residual-over-role-prior target (predict the correction to the baseline).
-As a single model it reaches parity with the role mean; as a small seed-ensemble
-it beats it. The role mean ignores the generator voltages Vg that the networks
-receive. Two training-free rules that use them (opfml/voltage_baselines.py) are
-printed as well, and both are better than the networks. ``--no_vg`` hides Vg.
-Ablations (--mode ablation) remove one ingredient at a time.
+In the December 2026 run a single model is on average worse than the role mean
+(17.1 +/- 3.9 against 14.2, in 0.001 pu), and the average of five models is better
+(12.4). The role mean ignores the generator voltages Vg that the networks receive.
+Two training-free rules that use them (opfml/voltage_baselines.py) are printed as
+well, and both are better than the networks. ``--no_vg`` hides Vg. Ablations
+(--mode ablation) remove one ingredient at a time.
 
     python scripts/10_gnn_scale.py --mode headline \
         --train case14 case30 case39 --test case118 --seeds 5
+
+Writes out_of_scale_<test>_<mode>.json, with _no_vg if Vg is hidden, and with _custom
+if any other setting (seeds, epochs, case numbers, grids, data) differs from its default.
 
 Requires datasets from 01_generate_data.py (rows carry vm_* and pg_/vg_*).
 """
@@ -113,6 +117,9 @@ def main():
     ap.add_argument("--no_vg", action="store_true", help="hide the generator voltages from the network")
     args = ap.parse_args()
     seeds = list(range(args.seeds))
+    # Settings that are not part of the file name. Other values get their own file, so
+    # that they do not replace the published run.
+    custom = any(v != ap.get_default(k) for k, v in vars(args).items() if k not in {"mode", "test", "no_vg"})
 
     trains = [_load(x, args.ntrain, args.data, not args.no_vg) for x in args.train]
     test = _load(args.test, args.ntest, args.data, not args.no_vg)
@@ -153,7 +160,8 @@ def main():
                                  "std": round(float(maes.std()), 2), "ensemble": round(float(ens), 2)}
         tag = " ".join(f"<{k}" for k, v in refs.items() if ens < v)
         print(f"  {name:24s} {maes.mean():5.1f} +/- {maes.std():4.1f}   ensemble {ens:5.1f}   {tag}")
-    save_json(results, f"out_of_scale_{args.test}_{args.mode}{'_no_vg' if args.no_vg else ''}")
+    save_json(results, f"out_of_scale_{args.test}_{args.mode}{'_no_vg' if args.no_vg else ''}"
+                       f"{'_custom' if custom else ''}")
 
 
 if __name__ == "__main__":

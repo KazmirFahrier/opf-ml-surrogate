@@ -80,11 +80,16 @@ class GridGraph:
         self.is_gen = np.zeros(n, np.float32)
         for b in net.gen["bus"].tolist():
             self.is_gen[self.idx[b]] = 1.0
-        # Static generators inject a fixed power and do not control the voltage,
-        # so they count as injections, not as generator buses.
+        # Static generators do not control the voltage, so they count as injections,
+        # not as generator buses. Their output is fixed, unless the OPF redispatches
+        # them (case24): then every case has its own values.
         self.static_p = np.zeros(n, np.float32)
         self.static_q = np.zeros(n, np.float32)
-        for _, r in net.sgen[net.sgen["in_service"]].iterrows():
+        self.sgen_bus = {}
+        for i, r in net.sgen[net.sgen["in_service"]].iterrows():
+            if bool(r.get("controllable", False) == True):  # noqa: E712  (may be NaN)
+                self.sgen_bus[i] = self.idx[r["bus"]]
+                continue
             self.static_p[self.idx[r["bus"]]] += float(r["p_mw"]) * float(r["scaling"])
             self.static_q[self.idx[r["bus"]]] += float(r["q_mvar"]) * float(r["scaling"])
         self.is_slack = np.zeros(n, np.float32)
@@ -117,6 +122,9 @@ class GridGraph:
         for gi, bi in self.gen_bus.items():
             Pg[bi] += float(row.get(f"pg_{gi}", 0.0))
             Vg[bi] = float(row.get(f"vg_{gi}", 0.0))
+        for si, bi in self.sgen_bus.items():
+            Pg[bi] += float(row[f"psg_{si}"])
+            Qd[bi] -= float(row[f"qsg_{si}"])
         Pg += self.static_p
         Qd -= self.static_q
         if not use_vg:

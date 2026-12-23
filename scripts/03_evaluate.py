@@ -11,7 +11,7 @@ import _bootstrap  # noqa: F401
 import pandas as pd
 from opfml.datagen import load_table
 from opfml.dataset import build_splits
-from opfml.evaluate import evaluate_bundle, results_table, solver_time
+from opfml.evaluate import evaluate_bundle, results_table
 from opfml.train import load_bundle
 from opfml.utils import ensure_dirs, load_config
 
@@ -37,13 +37,11 @@ def main():
     if not bundles:
         raise SystemExit(f"No trained models matching {pattern}. Run 02_train.py first.")
 
-    opf_time = solver_time(split, cfg)      # one reference time for all models
     rows = []
     for b in bundles:
         bundle = load_bundle(b)
         print(f"[eval] {bundle['name']} ...")
-        row = evaluate_bundle(bundle, split, cfg, max_physics=args.max_physics,
-                              opf_time=opf_time)
+        row = evaluate_bundle(bundle, split, cfg, max_physics=args.max_physics)
         row["grid"] = cfg["grid"]          # tag for cross-grid paper figures
         rows.append(row)
 

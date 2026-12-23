@@ -11,13 +11,15 @@ branches that actually overload:
      its worst-case post-contingency loading;
   3. for every branch whose worst-case loading exceeds 100%, tighten *its* base
      loading limit so that the offending contingency would sit at ~100%;
-  4. re-solve and repeat until the dispatch is N-1 secure, infeasible, or a
-     maximum number of iterations is reached.
+  4. re-solve and repeat until every screened outage solves and overloads no
+     line, the problem is infeasible, or a maximum number of iterations is
+     reached.
 
-The returned dispatch (generator setpoints) is a best-effort N-1-secure
-operating point. Uniform derating fails here---tight systems (case30) become
-infeasible and slack systems (case118) are unaffected---which is precisely why
-the derating must be *targeted*.
+The returned dispatch (generator setpoints) is a best effort, not a proof of N-1
+security: each round screens a random draw of the lines unless all are asked
+for, and voltages and transformer loading are not checked. Uniform derating
+fails here---tight systems (case30) become infeasible and slack systems (case118)
+are unaffected---which is precisely why the derating must be *targeted*.
 """
 from __future__ import annotations
 
@@ -31,9 +33,14 @@ warnings.filterwarnings("ignore")
 
 
 def _worst_post_contingency_loading(net, max_contingencies=None, rng=None):
-    """Worst-case post-contingency loading% per line over *non-islanding* outages."""
+    """Worst-case post-contingency loading% per line over *non-islanding* outages.
+
+    Returns (worst, n_screened, n_failed). An outage whose power flow does not
+    solve gives no loading, so it is counted in ``n_failed``.
+    """
     n_line = len(net.line)
     worst = np.zeros(n_line)
+    n_screened = n_failed = 0
     lines = list(net.line.index)
     if max_contingencies is not None and len(lines) > max_contingencies:
         rng = rng or np.random.default_rng(0)
@@ -44,25 +51,30 @@ def _worst_post_contingency_loading(net, max_contingencies=None, rng=None):
             if len(unsupplied_buses(net)) > 0:            # islanding: skip, unfixable by redispatch
                 net.line.at[out, "in_service"] = True
                 continue
+            n_screened += 1
             pp.runpp(net, init="flat")
             load = net.res_line["loading_percent"].to_numpy()
             load[net.line.index.get_loc(out)] = 0.0        # the outaged line carries nothing
             worst = np.maximum(worst, np.nan_to_num(load))
         except Exception:
-            pass
+            n_failed += 1
         net.line.at[out, "in_service"] = True
-    return worst
+    return worst, n_screened, n_failed
 
 
 def solve_scopf(net, max_iter=4, max_contingencies=20, rng=None):
     """Iterative preventive SC-OPF. Mutates ``net`` limits; returns a dict.
 
-    Returns {converged, secure, cost, n_iter} and leaves the SC dispatch in the
-    net's res_* tables (or None on failure).
+    Returns {converged, screened_secure, n_screened, cost, n_iter} and leaves the
+    SC dispatch in the net's res_* tables (or None on failure).
+    ``screened_secure`` covers only the ``n_screened`` non-islanding line outages
+    of the last round: each of them solves and overloads no line. For all lines,
+    set ``max_contingencies=None``.
     """
     rng = rng or np.random.default_rng(0)
     base_limits = net.line["max_loading_percent"].to_numpy().copy()
-    result = {"converged": False, "secure": False, "cost": float("nan"), "n_iter": 0}
+    result = {"converged": False, "screened_secure": False, "n_screened": 0,
+              "cost": float("nan"), "n_iter": 0}
 
     try:
         for it in range(max_iter):
@@ -87,11 +99,13 @@ def solve_scopf(net, max_iter=4, max_contingencies=20, rng=None):
                 pp.runpp(net, init="flat")
             except Exception:
                 return result
-            worst = _worst_post_contingency_loading(net, max_contingencies, rng)
+            worst, n_screened, n_failed = _worst_post_contingency_loading(
+                net, max_contingencies, rng)
+            result["n_screened"] = n_screened
 
             over = worst > 100.5
-            if not over.any():
-                result["secure"] = True
+            if not over.any():                 # nothing left to tighten
+                result["screened_secure"] = n_screened > 0 and n_failed == 0
                 return result
             # tighten only the offending branches so the worst contingency ~100%
             cur = net.line["max_loading_percent"].to_numpy()

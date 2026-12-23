@@ -7,7 +7,8 @@ question exactly, with linear programs instead of an iterative QP, and then with
 the AC model:
 
 1. DC, preventive: the lowest worst-case loading any single dispatch can reach
-   over the intact grid and every non-islanding line outage.
+   over the intact grid and every outage of a line or transformer that does not
+   split the grid. case30 has no transformers, so there these are line outages.
 2. AC, corrective: for each line outage, does any dispatch and voltage plan keep
    every limit? (One AC-OPF per outage, no ramp limits.)
 

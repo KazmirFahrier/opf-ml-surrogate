@@ -49,8 +49,10 @@ def solve_corrective_scdcopf(net, island_set=None, margin=0.9, penalty=1e3,
     """Solve corrective SC-DCOPF. Writes base dispatch into net.gen.
 
     ``ramp_frac`` sets each generator's post-contingency ramp as a fraction of
-    its (Pmax - Pmin) range. Returns a dict with the base dispatch, the
-    per-contingency corrections, feasibility and cost.
+    its (Pmax - Pmin) range. The limits come from ``generator_limits``, so the
+    slack generator's range is what remains after the loss allowance is taken off
+    its Pmax. Returns a dict with the base dispatch, the per-contingency
+    corrections, feasibility and cost.
     """
     pp.rundcpp(net)
     ppc = net["_ppc"]
@@ -132,7 +134,7 @@ def solve_corrective_scdcopf(net, island_set=None, margin=0.9, penalty=1e3,
     lo_all = np.concatenate([np.array(lo), vlo])
     hi_all = np.concatenate([np.array(hi), vhi])
 
-    c1, c2 = _quad_costs(net, ppc, gbus)
+    c1, c2 = _quad_costs(net, ng)
     Pdiag = np.zeros(nx); Pdiag[:ng] = 2.0 * c2
     Pdiag += 1e-6
     q = np.zeros(nx); q[:ng] = c1

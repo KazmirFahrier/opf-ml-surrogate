@@ -48,8 +48,16 @@ def predict_physical(bundle, split) -> np.ndarray:
 
 
 # --------------------------------------------------------------------------- #
-def physics_metrics(bundle, split, cfg, max_samples: int | None = None) -> dict:
-    """Reconstruct each prediction with a power flow and score it."""
+def physics_metrics(bundle, split, cfg, max_samples: int | None = None,
+                    n_reference: int = 100) -> dict:
+    """Reconstruct each prediction with a power flow and score it.
+
+    Three times are measured on the way: the power flow with the limit check, the
+    repair where a limit is broken, and a plain AC-OPF on about ``n_reference`` of the
+    same cases. The plain solves are spread over the loop, so a machine that gets
+    slower or faster affects both sides of the speed-up. The solve times stored in
+    the dataset are not used: they may come from another machine.
+    """
     y_pred = predict_physical(bundle, split)
     target_cols = bundle["target_cols"]
     df_test = split.df_test
@@ -58,17 +66,25 @@ def physics_metrics(bundle, split, cfg, max_samples: int | None = None) -> dict:
     gaps, viol_flags, v_max, th_max = [], [], [], []
     restored_gaps, restore_times, pf_times = [], [], []
     q_flags, p_flags, net_flags, strict_flags, q_max, p_max = [], [], [], [], [], []
-    pf_fail = 0
+    opf_times = []
+    pf_fail = unrepaired = 0
     restore = cfg["eval"]["restore_feasibility"]
+    every = max(1, n // n_reference)
 
     net = load_grid(cfg["grid"])          # build once, reuse across samples
+    plain = load_grid(cfg["grid"])        # for the solves without a surrogate
+    if n:
+        _timed_opf(plain, df_test.iloc[0])  # the first solve loads code: not counted
     for i in range(n):
+        if i % every == 0:
+            opf_times.append(_timed_opf(plain, df_test.iloc[i]))
         apply_scenario(net, df_test.iloc[i])
         pred = {c: float(y_pred[i, j]) for j, c in enumerate(target_cols)}
-        apply_gen_setpoints(net, pred, clip=True)
 
         t0 = time.perf_counter()
+        apply_gen_setpoints(net, pred, clip=True)
         solved = reconstruct(net)
+        rep = constraint_report(net) if solved else None
         pf_times.append(time.perf_counter() - t0)
         if not solved:
             pf_fail += 1
@@ -79,7 +95,6 @@ def physics_metrics(bundle, split, cfg, max_samples: int | None = None) -> dict:
         if cost_opf > 0:
             gaps.append(100.0 * (cost_ml - cost_opf) / cost_opf)
 
-        rep = constraint_report(net)
         viol_flags.append(1.0 if rep["any_violation"] else 0.0)
         v_max.append(rep["v_max_pu"])
         th_max.append(rep["thermal_max_pct"])
@@ -92,9 +107,11 @@ def physics_metrics(bundle, split, cfg, max_samples: int | None = None) -> dict:
 
         if restore and rep["any_violation"]:
             r = restore_feasibility(net)
-            if r["restored"] and cost_opf > 0:
+            restore_times.append(r["restore_time_s"])
+            if not r["restored"]:
+                unrepaired += 1
+            elif cost_opf > 0:
                 restored_gaps.append(100.0 * (r["restored_cost"] - cost_opf) / cost_opf)
-                restore_times.append(r["restore_time_s"])
 
     def _stat(a, f):
         return float(f(a)) if len(a) else float("nan")
@@ -121,30 +138,28 @@ def physics_metrics(bundle, split, cfg, max_samples: int | None = None) -> dict:
         "slack_p_viol_max_mw": _stat(p_max, np.max),
         "restored_gap_mean_pct": _stat(restored_gaps, np.mean),
         "restore_time_mean_s": _stat(restore_times, np.mean),
+        "restore_fail_rate": unrepaired / max(1, n),
+        # per case of the whole test set: repairs, and a plain solve where there was no
+        # power flow to start from or the repair failed
+        "repair_time_per_case_s": (sum(restore_times) + (pf_fail + unrepaired) * _stat(opf_times, np.mean))
+                                  / n if restore and n else 0.0,
         "pf_time_mean_s": _stat(pf_times, np.mean),
+        "opf_time_per_sample_s": _stat(opf_times, np.mean),
     }
 
 
 # --------------------------------------------------------------------------- #
-def solver_time(split, cfg, n_solves: int = 20) -> float:
-    """Mean time of one AC-OPF solve, measured here on the first test cases.
-
-    The times stored in the dataset may come from another machine, or from
-    several solves sharing one, so they are not used for speed-ups.
-    """
+def _timed_opf(net, scenario) -> float:
+    """Time of one AC-OPF solve from the shipped setpoints, without a surrogate."""
     from .datagen import _solve_one
 
-    net = load_grid(cfg["grid"])
-    times = []
-    for i in range(min(n_solves, len(split.df_test))):
-        apply_scenario(net, split.df_test.iloc[i])
-        t0 = time.perf_counter()
-        _solve_one(net)
-        times.append(time.perf_counter() - t0)
-    return float(np.mean(times))
+    apply_scenario(net, scenario)
+    t0 = time.perf_counter()
+    _solve_one(net)
+    return time.perf_counter() - t0
 
 
-def timing_metrics(bundle, split, cfg, repeats: int = 5, opf_time: float | None = None) -> dict:
+def timing_metrics(bundle, split, cfg, opf_time: float, repeats: int = 5) -> dict:
     """Time of the prediction alone, in a batch and one case at a time.
 
     Each figure is a median over repeats, so one-off overheads do not dominate.
@@ -171,13 +186,11 @@ def timing_metrics(bundle, split, cfg, repeats: int = 5, opf_time: float | None 
         bundle["model"].predict(X[i:i + 1])
         singles.append(time.perf_counter() - t0)
 
-    opf_per = solver_time(split, cfg) if opf_time is None else opf_time
     return {
         "infer_time_per_sample_s": infer_per,
         "infer_time_single_s": float(np.median(singles)),
         "infer_throughput_per_s": (1.0 / infer_per) if infer_per > 0 else float("nan"),
-        "opf_time_per_sample_s": opf_per,
-        "speedup_batch_x": opf_per / infer_per if infer_per > 0 else float("nan"),
+        "speedup_batch_x": opf_time / infer_per if infer_per > 0 else float("nan"),
     }
 
 
@@ -195,7 +208,7 @@ def n1_metrics(bundle, split, cfg, m_samples: int = 40,
     ``k_contingencies`` drawn per case, or every line if it is None (see
     contingency.py). We report the mean fraction of outages each dispatch
     survives, and their paired difference with a 95% bootstrap interval over
-    the operating points.
+    the operating points. ``n1_points`` lists every point with its demand.
     """
     from .contingency import draw_outages, islanding_lines, n1_security_rate
 
@@ -208,7 +221,8 @@ def n1_metrics(bundle, split, cfg, m_samples: int = 40,
     net = load_grid(cfg["grid"])          # reused for the ML dispatch
     net2 = load_grid(cfg["grid"])         # reused for the optimal dispatch
     island_set = islanding_lines(net)     # fixed topology property, computed once
-    ml_rates, opf_rates, isl_fracs = [], [], []
+    nominal = float(net.load["p_mw"].sum())
+    ml_rates, opf_rates, isl_fracs, points = [], [], [], []
     for i in range(n):
         lines = draw_outages(net, k_contingencies, rng)   # one draw, used for both
         # ML dispatch
@@ -227,6 +241,8 @@ def n1_metrics(bundle, split, cfg, m_samples: int = 40,
             ml_rates.append(r)
             opf_rates.append(r2)
             isl_fracs.append(isl)
+            points.append({"test_case": i, "demand": float(net.load["p_mw"].sum()) / nominal,
+                           "predicted": r, "optimum": r2})
 
     def m(a):
         return float(np.mean(a)) if a else float("nan")
@@ -245,25 +261,22 @@ def n1_metrics(bundle, split, cfg, m_samples: int = 40,
         "n1_gap": m(opf_rates) - m(ml_rates),   # positive: the optimum is more secure
         "n1_gap_low": float(low),
         "n1_gap_high": float(high),
+        "n1_points": points,
     }
 
 
 # --------------------------------------------------------------------------- #
-def evaluate_bundle(bundle, split, cfg, max_physics: int | None = None,
-                    opf_time: float | None = None) -> dict:
+def evaluate_bundle(bundle, split, cfg, max_physics: int | None = None) -> dict:
     y_pred = predict_physical(bundle, split)
     y_true = split.y_scaler.inverse_transform(split.y_test)
     row = {"model": bundle["name"]}
     row.update(regression_metrics(y_true, y_pred, bundle["target_cols"]))
     row.update(physics_metrics(bundle, split, cfg, max_samples=max_physics))
-    row.update(timing_metrics(bundle, split, cfg, opf_time=opf_time))
-    # One case through the whole chain: predict, solve the power flow, check the
+    row.update(timing_metrics(bundle, split, cfg, row["opf_time_per_sample_s"]))
+    # One case through the whole chain: predict, solve the power flow and check the
     # limits, and solve the OPF after all when a limit is broken.
-    needs_opf = row["violation_rate"] * (1 - row["pf_fail_rate"]) + row["pf_fail_rate"]
-    if not cfg["eval"]["restore_feasibility"] or np.isnan(needs_opf):
-        needs_opf = 0.0
     row["chain_time_s"] = (row["infer_time_single_s"] + row["pf_time_mean_s"]
-                           + needs_opf * row["opf_time_per_sample_s"])
+                           + row["repair_time_per_case_s"])
     row["speedup_chain_x"] = row["opf_time_per_sample_s"] / row["chain_time_s"]
     return row
 

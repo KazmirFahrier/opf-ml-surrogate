@@ -6,9 +6,9 @@ whose input is there. Figures without input are skipped, and named.
 
     python scripts/05_paper_figures.py
 
-fig2_accuracy           models and simple references   (03, 13)
+fig2_accuracy           models and simple references   (03, and 13 if its files are there)
 fig3_optimality_gap     cost gap                       (03)
-fig4_violation_rate     network limits, all limits     (03, 13)
+fig4_violation_rate     network limits, all limits     (03)
 fig5_speed_accuracy     whole-chain speed-up           (03)
 fig8_n1_security        paired N-1 difference          (06)
 fig9_security_ladder    every security method          (14)
@@ -69,17 +69,21 @@ def _legend_above(ax, ncol, y=1.0, **kw):
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, y), ncol=ncol, fontsize=9, frameon=False, **kw)
 
 
-def accuracy(res, base):
-    both = pd.concat([res, base], ignore_index=True)
+def accuracy(res, base=None):
+    """Error of every model, with the simple references of script 13 if given."""
+    models = MODELS
+    if base is not None:
+        res = pd.concat([res, base], ignore_index=True)
+        models = [*MODELS, "total_demand", "xgboost_total"]
     fig, ax = plt.subplots(figsize=(7.2, 3.8))
-    _bars(ax, both, "mae_pg", [*MODELS, "total_demand", "xgboost_total"])
+    _bars(ax, res, "mae_pg", models)
     ax.set_yscale("log")
     ax.set_ylabel("error of generator power (MW, log scale)")
     _legend_above(ax, 3)
     return fig
 
 
-def optimality_gap(res, base):
+def optimality_gap(res):
     fig, ax = plt.subplots(figsize=(6.6, 3.8))
     _bars(ax, res, "opt_gap_mean_pct", MODELS)
     ax.axhline(0, color="k", lw=0.8)
@@ -89,7 +93,7 @@ def optimality_gap(res, base):
     return fig
 
 
-def violation_rate(res, base):
+def violation_rate(res):
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.8), sharey=True)
     for ax, (col, title) in zip(axes, [("violation_rate_network", "Voltage or loading"),
                                        ("violation_rate", "Any limit, generators included")]):
@@ -102,7 +106,7 @@ def violation_rate(res, base):
     return fig
 
 
-def speed_accuracy(res, base):
+def speed_accuracy(res):
     fig, ax = plt.subplots(figsize=(7.0, 4.0))
     for _, r in res.iterrows():
         ax.scatter(r["speedup_chain_x"], r["mae_pg"], marker=MARKER[r["grid"]], color=COLOR[r["model"]],
@@ -246,11 +250,11 @@ def main():
         studies.append(("Train on up to 200 buses, test on 300", large, {"scale-robust": "Scale-robust GNN"}))
 
     first = _json(folder, "gnn_transfer_case39")
-    models = res is not None and base is not None
+    models = res is not None
     plan = [("fig2_accuracy", models, lambda: accuracy(res, base)),
-            ("fig3_optimality_gap", models, lambda: optimality_gap(res, base)),
-            ("fig4_violation_rate", models, lambda: violation_rate(res, base)),
-            ("fig5_speed_accuracy", models, lambda: speed_accuracy(res, base)),
+            ("fig3_optimality_gap", models, lambda: optimality_gap(res)),
+            ("fig4_violation_rate", models, lambda: violation_rate(res)),
+            ("fig5_speed_accuracy", models, lambda: speed_accuracy(res)),
             ("fig8_n1_security", n1 is not None, lambda: n1_security(n1)),
             ("fig9_security_ladder", bool(ladders), lambda: security_ladder(ladders)),
             ("fig10_mlsc", learned is not None, lambda: learned_security(learned)),

@@ -22,9 +22,11 @@ Usage:
     python scripts/12_source_selection.py --workers 4 --kmax 3   # and combinations of grids
     python scripts/12_source_selection.py --quick           # smoke run, minutes
 
-Writes docs/results/selection_bestk.json, or selection_bestk_quick.json for a
-quick run, whose numbers are for testing the script only. Finished trainings are
-kept in the cache folder, so an interrupted run continues where it stopped.
+Writes docs/results/selection_bestk.json. A quick run writes selection_bestk_quick.json,
+whose numbers are for testing the script only, and a run with other grids, targets,
+seeds or case numbers writes selection_bestk_custom.json. Finished trainings are
+kept in the cache folder, so an interrupted run continues where it stopped. Empty that
+folder after a change to the network, the limits or the data.
 """
 from __future__ import annotations
 import argparse, hashlib, itertools, json, os
@@ -216,16 +218,18 @@ def study_target(target, sources, run, kmax):
     by_size = sorted(sources, key=lambda g: -BUS[g])
     bestk = {}
     for k in range(1, min(kmax, len(sources)) + 1):
-        rng = np.random.default_rng(1)
-        rand = [[str(g) for g in rng.choice(sources, k, replace=False)] for _ in range(3)]
         subsets = [list(c) for c in itertools.combinations(sources, k)]
         enumerate_all = len(subsets) <= MAX_ORACLE_SETS
-        res = run(target, [by_score[:k], by_size[:k]] + rand + (subsets if enumerate_all else []))
+        # a random choice: the average over all subsets, or over three drawn ones
+        rng = np.random.default_rng(1)
+        rand = subsets if enumerate_all else [
+            [str(g) for g in rng.choice(sources, k, replace=False)] for _ in range(3)]
+        res = run(target, [by_score[:k], by_size[:k]] + rand)
         err = [r["error"] for r in res]
         bestk[k] = {"score": round(err[0], 2), "size": round(err[1], 2),
-                    "random": round(float(np.mean(err[2:5])), 2),
+                    "random": round(float(np.mean(err[2:])), 2),
                     # best k-subset; null when there are too many to train them all
-                    "oracle": round(min(err[5:]), 2) if enumerate_all else None,
+                    "oracle": round(min(err[2:]), 2) if enumerate_all else None,
                     "regret_score": round(err[0] - best_single, 2),
                     "regret_size": round(err[1] - best_single, 2),
                     "score_set": by_score[:k], "size_set": by_size[:k]}
@@ -270,7 +274,9 @@ def main():
                 "references": references(target, sources, data, args.n_target, args.n_train),
                 **study_target(target, sources, run, args.kmax)}
 
-    path = f"docs/results/selection_bestk{'_quick' if args.quick else ''}.json"
+    defaults = {k: ap.get_default(k) for k in ("seeds", "n_train", "n_target", "epochs", "grids", "targets")}
+    custom = any(getattr(args, k) != v for k, v in defaults.items())
+    path = f"docs/results/selection_bestk{'_quick' if args.quick else '_custom' if custom else ''}.json"
     os.makedirs("docs/results", exist_ok=True)
     with open(path, "w") as fh:
         json.dump(out, fh, indent=2)

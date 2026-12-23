@@ -26,7 +26,7 @@ from sklearn.neighbors import KNeighborsRegressor
 
 from opfml.datagen import load_table
 from opfml.dataset import build_splits
-from opfml.evaluate import evaluate_bundle, solver_time
+from opfml.evaluate import evaluate_bundle
 from opfml.models import make_xgboost
 from opfml.utils import ensure_dirs, load_config
 
@@ -74,13 +74,12 @@ def main():
         "total_demand": NearestDemand(split.input_cols.index("p_total")).fit(split),
         "xgboost_total": make_xgboost(cfg).fit(split),
     }
-    opf_time = solver_time(split, cfg)
     rows = []
     for name, model in models.items():
         bundle = {"name": name, "model": model, "y_scaler": split.y_scaler,
                   "target_cols": split.target_cols}
         print(f"[baseline] {name} ...", flush=True)
-        rows.append({**evaluate_bundle(bundle, split, cfg, args.max_physics, opf_time),
+        rows.append({**evaluate_bundle(bundle, split, cfg, args.max_physics),
                      "grid": cfg["grid"]})
 
     table = pd.DataFrame(rows)

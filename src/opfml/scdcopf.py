@@ -41,24 +41,21 @@ from pandapower.pypower.idx_gen import PMAX, PMIN, GEN_BUS
 warnings.filterwarnings("ignore")
 
 
-def _quad_costs(net, ppc, gen_bus_internal):
-    """(cp1, cp2) polynomial cost per ppc generator, matched through the bus."""
-    lut = net["_pd2ppc_lookups"]["bus"]        # array: pp bus -> internal bus
-    inv = {int(internal): int(pp_bus) for pp_bus, internal in enumerate(lut)}
-    c1_by_bus, c2_by_bus = {}, {}
-    for _, r in net.poly_cost.iterrows():
-        et, el = r["et"], int(r["element"])
-        tbl = net.ext_grid if et == "ext_grid" else getattr(net, et)
-        if el in tbl.index:
-            b = int(tbl.at[el, "bus"])
-            c1_by_bus[b] = float(r["cp1_eur_per_mw"])
-            c2_by_bus[b] = float(r.get("cp2_eur_per_mw2", 0.0))
-    ng = len(gen_bus_internal)
-    c1, c2 = np.ones(ng), np.zeros(ng)
-    for i, ib in enumerate(gen_bus_internal):
-        b = inv.get(int(ib), -1)
-        c1[i] = c1_by_bus.get(b, 1.0)
-        c2[i] = c2_by_bus.get(b, 0.0)
+def _quad_costs(net, ng):
+    """(cp1, cp2) polynomial cost per ppc generator, matched by type and index.
+
+    The ppc table of ``pp.rundcpp`` holds the external grids, then ``net.gen``. A
+    static generator is part of the bus demand there, so its cost is left out: it
+    can share a bus with a generator and cost something else (case24).
+    """
+    cost = {(r["et"], int(r["element"])): (r["cp1_eur_per_mw"], r.get("cp2_eur_per_mw2", 0.0))
+            for _, r in net.poly_cost.iterrows()}
+    in_service = [(et, int(el)) for et in ("ext_grid", "gen")
+                  for el in net[et].index[net["_is_elements"][et]]]
+    c1, c2 = np.ones(ng), np.zeros(ng)             # kept where a cost is missing
+    for i, element in enumerate(in_service):
+        if element in cost:
+            c1[i], c2[i] = cost[element]
     return c1, c2
 
 
@@ -196,7 +193,7 @@ def solve_scdcopf(net, enforce_n1=True, island_set=None, margin=0.9,
     lo_all = np.concatenate([np.array(lo_c), pmin, np.zeros(nc)])
     hi_all = np.concatenate([np.array(hi_c), pmax, np.full(nc, np.inf)])
 
-    c1, c2 = _quad_costs(net, ppc, gbus)
+    c1, c2 = _quad_costs(net, ng)
     P = sp.diags(np.concatenate([2.0 * c2 + 1e-6, np.full(nc, 1e-6)]), format="csc")
     q = np.concatenate([c1, np.full(nc, float(penalty))])
 

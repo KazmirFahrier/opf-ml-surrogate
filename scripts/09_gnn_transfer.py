@@ -13,6 +13,9 @@ network is trained ``--seeds`` times, because one run can differ a lot from the 
     python scripts/09_gnn_transfer.py --ingrid case118 \
         --train case14 case30 case118 --test case39
 
+Writes gnn_transfer_<test>.json, with _no_vg if Vg is hidden, and with _custom if any
+other setting (seeds, epochs, grids, data) differs from its default.
+
 Requires datasets from 01_generate_data.py (rows carry vm_* and pg_/vg_*).
 """
 import argparse
@@ -92,6 +95,9 @@ def main():
     ap.add_argument("--no_vg", action="store_true", help="hide the generator voltages from the network")
     args = ap.parse_args()
     use_vg = not args.no_vg
+    # Settings that are not part of the file name. Other values get their own file, so
+    # that they do not replace the published run.
+    custom = any(v != ap.get_default(k) for k, v in vars(args).items() if k not in {"test", "no_vg"})
 
     g, F, Y = _load(args.ingrid, 400, args.data, use_vg)
     idx = np.arange(len(F)); np.random.default_rng(0).shuffle(idx)
@@ -116,7 +122,7 @@ def main():
                "in_grid": {"grid": args.ingrid, "gnn": ig_g, "references": ig_refs},
                "transfer": {"train": args.train, "test": args.test, "plain_gcn": pl,
                             "physics_gcn": ph, "references": refs}},
-              f"gnn_transfer_{args.test}{'' if use_vg else '_no_vg'}")
+              f"gnn_transfer_{args.test}{'' if use_vg else '_no_vg'}{'_custom' if custom else ''}")
 
 
 if __name__ == "__main__":

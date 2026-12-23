@@ -59,6 +59,11 @@ def _solve_one(net) -> dict | None:
     for g in net.gen.index:
         row[f"pg_{g}"] = float(net.res_gen.at[g, "p_mw"])
         row[f"vg_{g}"] = float(net.res_gen.at[g, "vm_pu"])
+    # Static generators whose output the OPF chooses (case24 has 22). The fixed ones
+    # are constants of the grid.
+    for s in net.sgen.index[_dispatched(net.sgen)]:
+        row[f"psg_{s}"] = float(net.res_sgen.at[s, "p_mw"])
+        row[f"qsg_{s}"] = float(net.res_sgen.at[s, "q_mvar"])
     # Bus voltages (full state).
     for b in net.bus.index:
         row[f"vm_{b}"] = float(net.res_bus.at[b, "vm_pu"])
@@ -66,6 +71,13 @@ def _solve_one(net) -> dict | None:
     row["opf_cost"] = float(net.res_cost)
     row["opf_time_s"] = dt
     return row
+
+
+def _dispatched(sgen: pd.DataFrame) -> np.ndarray:
+    """Mask of the static generators in service that the OPF may redispatch."""
+    if "controllable" not in sgen:
+        return np.zeros(len(sgen), dtype=bool)
+    return (sgen["in_service"].astype(bool) & sgen["controllable"].eq(True)).to_numpy()
 
 
 _WORKER: dict = {}
@@ -117,7 +129,7 @@ def generate_dataset(cfg: dict, workers: int = 1) -> pd.DataFrame:
     out = Path(cfg["data"]["raw_path"])
     out.parent.mkdir(parents=True, exist_ok=True)
     _save_table(df, out)
-    summary = solve_summary(net, rows, [s is not None for s in solved])
+    summary = solve_summary(_load_for(cfg), rows, [s is not None for s in solved])
     summary = {"grid": cfg["grid"], "wide_band": bool(cfg["data"].get("wide_band")), **summary}
     out.with_name(out.stem + "_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
@@ -130,6 +142,8 @@ def generate_dataset(cfg: dict, workers: int = 1) -> pd.DataFrame:
 
 def solve_summary(net, scenarios: list[dict], solved: list[bool]) -> dict:
     """How many scenarios had no OPF solution, and at which demand.
+
+    ``net`` is the grid at nominal demand, which the demand levels refer to.
 
     Unsolved scenarios are missing from the dataset. When they all sit at high
     demand, the surrogate never sees that region and must not be used there.

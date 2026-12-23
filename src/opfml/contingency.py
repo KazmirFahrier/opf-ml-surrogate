@@ -107,8 +107,8 @@ def n1_thermal_rate(net, island_set: set, limit_pct: float = 100.5,
                     lines: list | None = None) -> float:
     """Share of non-islanding line outages that overload no line or transformer.
 
-    The measure used for the DC security study (scripts 07, 08 and 14), where
-    voltages are outside the model. Loading is compared with the nominal rating.
+    The measure of the DC security demo (script 07), where voltages are outside
+    the model. Loading is compared with the nominal rating.
     """
     lines = draw_outages(net) if lines is None else lines
     secure = considered = 0

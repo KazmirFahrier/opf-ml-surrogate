@@ -49,7 +49,14 @@ def generation_cost(net) -> float:
 # Apply a prediction + reconstruct the physical state
 # --------------------------------------------------------------------------- #
 def apply_gen_setpoints(net, pred: dict, clip: bool = True) -> None:
-    """Write predicted Pg / Vg setpoints into the net (optionally clipped)."""
+    """Write predicted Pg / Vg setpoints into the net (optionally clipped).
+
+    Raises ValueError if ``pred`` holds no setpoint. The net would keep the setpoints
+    of the grid file, and every metric after that would describe them.
+    """
+    if not any(k.startswith(("pg_", "vg_")) for k in pred):
+        raise ValueError("The prediction has no pg_* or vg_* column, so there is no dispatch "
+                         "to apply. Use target: gen_setpoints in the config.")
     for g in net.gen.index:
         p = pred.get(f"pg_{g}")
         v = pred.get(f"vg_{g}")
@@ -189,5 +196,5 @@ def restore_feasibility(net) -> dict:
         return {"restored_cost": float(net.res_cost), "restore_time_s": dt,
                 "restored": bool(net.OPF_converged)}
     except Exception:
-        return {"restored_cost": float("nan"), "restore_time_s": float("nan"),
+        return {"restored_cost": float("nan"), "restore_time_s": time.perf_counter() - t0,
                 "restored": False}

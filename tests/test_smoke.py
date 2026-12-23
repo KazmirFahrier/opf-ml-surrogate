@@ -7,8 +7,11 @@ limit checks with direct calculations on small cases. Takes about a minute.
 Run directly:   python tests/test_smoke.py
 Run with pytest: pytest -q
 """
+import json
 import os
 import sys
+import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
@@ -21,6 +24,14 @@ from opfml.dataset import build_splits
 from opfml.train import train_model
 from opfml.evaluate import evaluate_bundle
 from opfml.train import save_bundle, load_bundle
+
+
+def _skip(reason):
+    """Mark the running test as skipped, under pytest and in the runner below."""
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        import pytest
+        pytest.skip(reason)
+    raise unittest.SkipTest(reason)
 
 
 def _tiny_cfg(tmp="artifacts_test"):
@@ -64,6 +75,10 @@ def test_end_to_end():
     cfg = _tiny_cfg()
     os.makedirs(cfg["paths"]["data_dir"], exist_ok=True)
     df = generate_dataset(cfg)
+    # the demand levels in the summary refer to nominal demand, whatever was solved last
+    summary = json.loads(Path(cfg["data"]["raw_path"]).with_name("case9_raw_summary.json").read_text())
+    level = df[[c for c in df if c.startswith("p_")]].sum(axis=1).max() / load_grid("case9").load["p_mw"].sum()
+    assert abs(summary["highest_solved_demand"] - level) < 1e-3
     assert len(df) > 10, "OPF should converge on most tiny-case samples"
 
     split = build_splits(df, cfg["target"], cfg["split"])
@@ -76,7 +91,7 @@ def test_end_to_end():
     row = evaluate_bundle(bundle, split, cfg, max_physics=8)
     # sanity: a linear surrogate should be finite and not absurd
     assert np.isfinite(row["mae"])
-    assert "opt_gap_mean_pct" in row
+    assert np.isfinite(row["opt_gap_mean_pct"])
     print("[smoke] metrics:", {k: round(v, 3) if isinstance(v, float) else v
                                 for k, v in row.items()})
 
@@ -89,7 +104,7 @@ def test_scale_gnn_forward():
     try:
         import torch  # noqa: F401
     except Exception:
-        return  # torch optional; skip if unavailable
+        _skip("torch is not installed")
     g = GridGraph("case14")
     n = len(g.buses)
     # positional encoding: normalised hop-distance to slack in [0, 1]
@@ -160,17 +175,21 @@ def _dc_matrices(grid):
 
 
 def test_secure_dispatch_uses_real_outages_only():
-    """An outage that cuts off a generator must not enter the secure QP.
+    """The secure QP plans for every outage that keeps the grid whole, and no other.
 
-    On case39 two of these have a finite LODF column made of rounding noise.
-    The graph decides here, independently of the PTDF arithmetic.
+    On case39 two outages that cut off a generator have a finite LODF column made
+    of rounding noise. The graph decides here, independently of the PTDF arithmetic.
+    The slack the program reports must equal the overload that DC power flows of
+    its dispatch show after each planned outage.
     """
+    import pandapower as pp
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from opfml.contingency import islanding_lines
-    from opfml.scdcopf import redispatchable_outages
+    from opfml.scdcopf import redispatchable_outages, solve_scdcopf
 
     net, branch, ptdf, lodf = _dc_matrices("case39")
+    island, margin = islanding_lines(net), 0.9
     f, t = branch[:, 0].real.astype(int), branch[:, 1].real.astype(int)
     n = ptdf.shape[1]
     connected = []
@@ -179,8 +198,22 @@ def test_secure_dispatch_uses_real_outages_only():
         graph = coo_matrix((np.ones(rest.sum()), (f[rest], t[rest])), shape=(n, n))
         if connected_components(graph, directed=False)[0] == 1:
             connected.append(k)
-    assert redispatchable_outages(branch, ptdf, lodf, islanding_lines(net)) == connected
-    assert len(connected) == 35
+    assert redispatchable_outages(branch, ptdf, lodf, island) == connected
+
+    plan = solve_scdcopf(net, island_set=island, margin=margin)
+    assert plan["success"] and plan["n_contingencies"] == len(connected) == 35
+    limit = margin * branch[:, 5].real                      # RATE_A
+    overload = []
+    for k in connected:
+        table, row = (net.line, k) if k < len(net.line) else (net.trafo, k - len(net.line))
+        table.at[row, "in_service"] = False
+        pp.rundcpp(net)
+        table.at[row, "in_service"] = True
+        flow = np.r_[net.res_line["p_from_mw"], net.res_trafo["p_hv_mw"]]
+        overload.append(max(0.0, (np.abs(flow) - limit).max()))
+    # The program returns only the sum of its slacks. Bounding every outage by that
+    # sum would let a wrong LODF sign through, so the two sums must agree.
+    assert abs(sum(overload) - plan["total_slack"]) < 1e-3
 
 
 def test_secure_dispatch_keeps_the_slack_generator_in_range():
@@ -237,7 +270,10 @@ def test_limit_check_sees_generator_limits():
 
 
 def test_n1_compares_the_same_outages():
-    """A model that returns the optimum must score a gap of exactly zero."""
+    """A model that returns the optimum must score a gap of exactly zero.
+
+    The optimum must fail some of the drawn outages, otherwise any draw agrees.
+    """
     from opfml.dataset import build_splits
     from opfml.evaluate import n1_metrics
 
@@ -246,13 +282,14 @@ def test_n1_compares_the_same_outages():
             return split.y_test[:len(X)]
 
     cfg = _tiny_cfg()
-    cfg.update(grid="case30", data={**cfg["data"], "n_samples": 12, "load_scale_low": 0.8,
-                                    "load_scale_high": 0.9, "raw_path": "artifacts_test/case30.parquet"})
+    cfg.update(grid="case39", data={**cfg["data"], "n_samples": 12, "load_scale_low": 0.95,
+                                    "load_scale_high": 1.0, "raw_path": "artifacts_test/case39.parquet"})
     split = build_splits(generate_dataset(cfg), cfg["target"], cfg["split"])
     bundle = {"name": "optimum", "model": Optimum(), "y_scaler": split.y_scaler,
               "target_cols": split.target_cols}
     r = n1_metrics(bundle, split, cfg, m_samples=2, k_contingencies=6)
     assert r["n1_n_eval"] == 2 and abs(r["n1_gap"]) < 1e-9
+    assert 0 < r["n1_secure_opf"] < 1
 
 
 def test_generator_flag_and_voltage_references():
@@ -274,8 +311,15 @@ def test_generator_flag_and_voltage_references():
 
 
 if __name__ == "__main__":
+    passed = skipped = 0
     for name, test in list(globals().items()):
         if name.startswith("test_") and callable(test):
-            test()
-            print("ok ", name)
-    print("all smoke tests passed")
+            try:
+                test()
+            except unittest.SkipTest as reason:
+                skipped += 1
+                print("skipped ", name, f"({reason})")
+            else:
+                passed += 1
+                print("ok ", name)
+    print(f"{passed} smoke tests passed, {skipped} skipped")
